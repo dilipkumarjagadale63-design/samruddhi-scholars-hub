@@ -1,0 +1,78 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+// Every handler loads the server-only module lazily so it never reaches the browser bundle.
+const server = () => import("@/lib/classes.server");
+
+const token = z.string().max(200);
+const studentId = z.uuid();
+const photo = z.string().max(200_000);
+
+export const studentLoginFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ name: z.string().max(100), mobile: z.string().max(20) }))
+  .handler(async ({ data }) => (await server()).studentLogin(data));
+
+export const adminLoginFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.string().max(100), password: z.string().max(200) }))
+  .handler(async ({ data }) => (await server()).adminLogin(data));
+
+export const logoutFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token }))
+  .handler(async ({ data }) => (await server()).logout(data));
+
+export const studentDashboardFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token }))
+  .handler(async ({ data }) => (await server()).studentDashboard(data));
+
+export const adminOverviewFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token }))
+  .handler(async ({ data }) => (await server()).adminOverview(data));
+
+export const adminStudentFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId }))
+  .handler(async ({ data }) => (await server()).adminStudent(data));
+
+export const adminAddStudentFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      token,
+      name: z.string().max(100),
+      mobile: z.string().max(20),
+      photo: photo.nullable(),
+    }),
+  )
+  .handler(async ({ data }) => (await server()).adminAddStudent(data));
+
+export const adminUpdatePhotoFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId, photo }))
+  .handler(async ({ data }) => (await server()).adminUpdatePhoto(data));
+
+export const adminGetAttendanceFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, date: z.string().max(10) }))
+  .handler(async ({ data }) => (await server()).adminGetAttendance(data));
+
+export const adminSaveAttendanceFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      token,
+      date: z.string().max(10),
+      records: z.array(z.object({ studentId, present: z.boolean() })).max(1000),
+    }),
+  )
+  .handler(async ({ data }) => (await server()).adminSaveAttendance(data));
+
+export const adminSetFeeFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId, tappa: z.number(), paid: z.boolean() }))
+  .handler(async ({ data }) => (await server()).adminSetFee(data));
+
+export const adminSaveMarksFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      token,
+      studentId,
+      subject: z.string().max(20),
+      testName: z.string().max(100),
+      marks: z.number(),
+    }),
+  )
+  .handler(async ({ data }) => (await server()).adminSaveMarks(data));
