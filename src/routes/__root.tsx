@@ -86,6 +86,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "Samruddhi Classes, Barshi - 10th Maths, Science ani English che classes." },
       { name: "theme-color", content: "#1d4ed8" },
       { name: "author", content: "Samruddhi Classes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Samruddhi Classes" },
       { property: "og:title", content: "Samruddhi Classes, Barshi" },
       { property: "og:description", content: "Samruddhi Classes, Barshi - 10th Maths, Science ani English che classes." },
       { property: "og:type", content: "website" },
@@ -98,6 +101,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.json" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
