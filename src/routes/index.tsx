@@ -40,7 +40,7 @@ function Home() {
     <main className="min-h-screen bg-background">
       <section className="bg-brand px-4 pb-20 pt-10 text-primary-foreground">
         <div className="mx-auto max-w-md text-center">
-          <BrandMark className="mx-auto h-16 w-16" />
+          <BrandMark className="mx-auto h-32 w-32" />
           <h1 className="mt-4 text-4xl font-extrabold leading-tight">Samruddhi Classes</h1>
           <p className="font-display text-xl font-semibold text-primary-foreground/90">Barshi</p>
           <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-primary-foreground/15 px-4 py-1 text-sm font-medium">

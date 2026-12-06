@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, GraduationCap } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import logoAsset from "@/assets/samruddhi-logo.png.asset.json";
 
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
-      className={`flex items-center justify-center rounded-2xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-primary-foreground/30 ${className ?? "h-10 w-10"}`}
-    >
-      <GraduationCap className="size-3/5" />
-    </span>
+    <img
+      src={logoAsset.url}
+      alt="Samruddhi Classes, Barshi logo"
+      width={512}
+      height={512}
+      className={`shrink-0 rounded-[11%] object-cover shadow-card ring-1 ring-primary-foreground/30 ${className ?? "h-10 w-10"}`}
+    />
   );
 }
 
