@@ -1,33 +1,47 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarCheck,
   Check,
   ClipboardList,
+  FileText,
   IndianRupee,
+  KeyRound,
   Loader2,
   LogOut,
   Phone,
+  RotateCcw,
   Save,
+  Trash2,
+  Trophy,
   UserPlus,
+  UserX,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TopBar } from "@/components/Brand";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { StudentAvatar } from "@/components/StudentAvatar";
 import { FeeSection, Section, StatBox, StudentReport } from "@/components/StudentReport";
-import { isUnauthorized, session, unwrap } from "@/lib/api";
+import { ReceiptCard, ReceiptList } from "@/components/Receipts";
+import { useIdleLogout } from "@/hooks/use-idle-logout";
+import { useLiveUpdates } from "@/hooks/use-live-updates";
+import { isUnauthorized, notice, session, unwrap } from "@/lib/api";
 import {
   adminAddStudentFn,
+  adminDeleteStudentFn,
   adminGetAttendanceFn,
   adminOverviewFn,
+  adminRecordsFn,
+  adminSetActiveFn,
+  adminSetPasswordFn,
   adminSaveAttendanceFn,
   adminSaveMarksFn,
   adminSetFeeFn,
@@ -37,6 +51,8 @@ import {
 } from "@/lib/classes.functions";
 import {
   MAX_MARKS,
+  MIN_PASSWORD,
+  PAYMENT_MODES,
   STUDENT_CLASS,
   SUBJECTS,
   attendancePercent,
@@ -44,6 +60,8 @@ import {
   formatDate,
   rupees,
   todayIST,
+  type PaymentMode,
+  type Receipt,
   type Result,
   type StudentSummary,
   type Subject,
@@ -69,14 +87,14 @@ export const Route = createFileRoute("/admin")({
   component: AdminDashboard,
 });
 
-type Tab = "students" | "add" | "attendance" | "fee" | "marks";
+type Tab = "students" | "add" | "attendance" | "fee" | "marks" | "records";
 
 const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "students", label: "Students", icon: Users },
-  { id: "add", label: "Add New", icon: UserPlus },
   { id: "attendance", label: "Hajeri", icon: CalendarCheck },
   { id: "fee", label: "Fee", icon: IndianRupee },
   { id: "marks", label: "Marks", icon: ClipboardList },
+  { id: "records", label: "Records", icon: FileText },
 ];
 
 const selectClass =
@@ -117,6 +135,16 @@ function AdminDashboard() {
     retry: (count, err) => !isUnauthorized(err) && count < 2,
   });
 
+  useLiveUpdates(() => void queryClient.invalidateQueries({ queryKey: ["admin"] }));
+
+  useIdleLogout("admin", () => {
+    session.clear("admin");
+    queryClient.removeQueries({ queryKey: ["admin"] });
+    void logoutFn({ data: { token } }).catch(() => undefined);
+    notice.set("Khup vel app vaparla nahi, mhanun Logout zala. Punha login kara.");
+    void navigate({ to: "/admin-login", replace: true });
+  });
+
   useEffect(() => {
     if (isUnauthorized(overview.error)) {
       session.clear("admin");
@@ -138,7 +166,8 @@ function AdminDashboard() {
   }
 
   const data = overview.data;
-  const students = data?.students ?? [];
+  const allStudents = data?.students ?? [];
+  const students = allStudents.filter((s) => s.active);
   const selectedId = students.some((s) => s.id === pickedId) ? pickedId : (students[0]?.id ?? null);
   const totalPending = students.reduce((sum, s) => sum + feeSummary(s.paidTappe).remaining, 0);
 
@@ -189,7 +218,7 @@ function AdminDashboard() {
               (detailId ? (
                 <StudentDetailView token={token} studentId={detailId} onBack={() => setDetailId(null)} />
               ) : (
-                <StudentsList students={students} onView={setDetailId} onAdd={() => go("add")} />
+                <StudentsList token={token} students={allStudents} onView={setDetailId} onAdd={() => go("add")} />
               ))}
             {tab === "add" && <AddStudent token={token} onSaved={() => go("students")} />}
             {tab === "attendance" && <AttendanceManager token={token} students={students} today={data.today} />}
@@ -199,6 +228,7 @@ function AdminDashboard() {
             {tab === "marks" && (
               <MarksManager token={token} students={students} selectedId={selectedId} onSelect={setPickedId} />
             )}
+            {tab === "records" && <RecordsManager token={token} today={data.today} />}
           </>
         )}
       </main>
@@ -210,13 +240,13 @@ function AdminDashboard() {
               key={t.id}
               type="button"
               onClick={() => go(t.id)}
-              aria-current={tab === t.id ? "page" : undefined}
+              aria-current={isCurrent(t.id, tab) ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-1 py-2.5 text-[11px] font-semibold transition-colors",
-                tab === t.id ? "text-primary" : "text-muted-foreground hover:text-foreground",
+                isCurrent(t.id, tab) ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <span className={cn("rounded-full px-4 py-1", tab === t.id && "bg-secondary")}>
+              <span className={cn("rounded-full px-4 py-1", isCurrent(t.id, tab) && "bg-secondary")}>
                 <t.icon className="size-5" />
               </span>
               {t.label}
@@ -228,10 +258,13 @@ function AdminDashboard() {
   );
 }
 
+/** "Add New" lives inside the Students section. */
+const isCurrent = (id: Tab, tab: Tab) => id === tab || (id === "students" && tab === "add");
+
 function EmptyStudents({ children }: { children?: ReactNode }) {
   return (
     <div className="rounded-2xl border bg-card p-6 text-center shadow-card">
-      <p className="text-sm text-muted-foreground">Ajun ek hi student nahi. Adhi "Add New" madhun student add kara.</p>
+      <p className="text-sm text-muted-foreground">Ajun ek hi student nahi. Adhi Students madhun "Add New Student" kara.</p>
       {children}
     </div>
   );
@@ -265,39 +298,79 @@ function StudentSelect({
   );
 }
 
-// ---------- 1. All students ----------
+// ---------- 1. All students + remove ----------
 function StudentsList({
+  token,
   students,
   onView,
   onAdd,
 }: {
+  token: string;
   students: StudentSummary[];
   onView: (id: string) => void;
   onAdd: () => void;
 }) {
-  if (students.length === 0) {
-    return (
-      <EmptyStudents>
-        <Button className="mt-3" onClick={onAdd}>
-          <UserPlus /> Add New Student
-        </Button>
-      </EmptyStudents>
+  const act = useAction();
+  const [removing, setRemoving] = useState<StudentSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function setActive(s: StudentSummary, active: boolean) {
+    setBusy(true);
+    await act(
+      adminSetActiveFn({ data: { token, studentId: s.id, active } }),
+      active ? `${s.name} parat Add zala ✔` : `${s.name} che account Band kele`,
     );
+    setBusy(false);
+    setRemoving(null);
   }
+
+  async function removeForever(s: StudentSummary) {
+    setBusy(true);
+    await act(adminDeleteStudentFn({ data: { token, studentId: s.id } }), `${s.name} kayamcha Delete zala`);
+    setBusy(false);
+    setRemoving(null);
+  }
+
   return (
     <section className="space-y-3">
-      <h2 className="px-1 text-lg font-bold">All Students</h2>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="text-lg font-bold">All Students</h2>
+        <Button size="sm" onClick={onAdd}>
+          <UserPlus /> Add New Student
+        </Button>
+      </div>
+      {students.length === 0 ? (
+        <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
+          Ajun ek hi student nahi. "Add New Student" daba.
+        </p>
+      ) : null}
       {students.map((s) => {
         const fee = feeSummary(s.paidTappe);
         return (
-          <article key={s.id} className="rounded-2xl border bg-card p-4 shadow-card" data-testid="student-card">
+          <article
+            key={s.id}
+            className={cn("rounded-2xl border bg-card p-4 shadow-card", !s.active && "border-destructive/40")}
+            data-testid="student-card"
+          >
             <div className="flex items-center gap-3">
-              <StudentAvatar photo={s.photo} name={s.name} />
+              <StudentAvatar photo={s.photo} name={s.name} className={s.active ? "" : "grayscale"} />
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-lg font-bold leading-tight">{s.name}</h3>
                 <p className="text-sm text-muted-foreground">
                   Class {s.class} · <Phone className="inline size-3" /> {s.mobile}
                 </p>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {!s.active ? (
+                    <span className="rounded-full bg-destructive-soft px-2 py-0.5 text-xs font-semibold text-destructive">
+                      Account Band (Deactivated)
+                    </span>
+                  ) : null}
+                  {!s.hasPassword ? (
+                    <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
+                      Password set nahi
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -310,23 +383,76 @@ function StudentsList({
                 <div className="font-display text-lg font-bold">{attendancePercent(s.presentDays, s.absentDays)}%</div>
               </div>
             </div>
-            <Button className="mt-3 w-full" variant="soft" onClick={() => onView(s.id)}>
-              View Details
-            </Button>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <Button className="col-span-2" variant="soft" onClick={() => onView(s.id)}>
+                View Details
+              </Button>
+              <Button variant="outline" className="border-destructive/50 text-destructive" onClick={() => setRemoving(s)}>
+                <UserX /> Remove
+              </Button>
+            </div>
           </article>
         );
       })}
+
+      <Dialog open={removing !== null} onOpenChange={(open) => (!open && !busy ? setRemoving(null) : undefined)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Hya Vidyarthyala Kadhu Ka?</DialogTitle>
+            <DialogDescription>{removing?.name} · {removing?.mobile}</DialogDescription>
+          </DialogHeader>
+          {removing ? (
+            <div className="space-y-2">
+              {removing.active ? (
+                <Button className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left" variant="soft" disabled={busy} onClick={() => setActive(removing, false)}>
+                  <span className="flex items-center gap-2 font-bold">
+                    <UserX /> Deactivate Temporarily
+                  </span>
+                  <span className="text-xs font-normal">Login band, Data safe, parat Add karta yeil.</span>
+                </Button>
+              ) : (
+                <Button className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left" variant="soft" disabled={busy} onClick={() => setActive(removing, true)}>
+                  <span className="flex items-center gap-2 font-bold">
+                    <RotateCcw /> Parat Add Kara (Activate)
+                  </span>
+                  <span className="text-xs font-normal">Student punha login karu shakel.</span>
+                </Button>
+              )}
+              <Button className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left" variant="destructive" disabled={busy} onClick={() => removeForever(removing)}>
+                <span className="flex items-center gap-2 font-bold">
+                  <Trash2 /> Delete Permanently
+                </span>
+                <span className="text-xs font-normal">Sagla Data delete hoil. Parat milnar nahi.</span>
+              </Button>
+              <Button className="w-full" variant="ghost" disabled={busy} onClick={() => setRemoving(null)}>
+                Cancel (Nako)
+              </Button>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
-// ---------- 3. View details + change photo ----------
+// ---------- 3. View details + change photo / password ----------
 function StudentDetailView({ token, studentId, onBack }: { token: string; studentId: string; onBack: () => void }) {
   const act = useAction();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const q = useQuery({
     queryKey: ["admin", "student", studentId],
     queryFn: () => unwrap(adminStudentFn({ data: { token, studentId } })),
   });
+
+  async function savePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < MIN_PASSWORD) return void toast.error(`Password kamit kami ${MIN_PASSWORD} akshari pahije.`);
+    setBusy(true);
+    const ok = await act(adminSetPasswordFn({ data: { token, studentId, password } }), "Navin Password save zala ✔");
+    setBusy(false);
+    if (ok) setPassword("");
+  }
 
   return (
     <section className="space-y-4">
@@ -344,6 +470,7 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
                 <p className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground">
                   <Phone className="size-3.5" /> {q.data.mobile}
                 </p>
+                <p className="text-sm text-muted-foreground">Parent: {q.data.parentMobile ?? "—"}</p>
               </div>
             </div>
             <div className="mt-4">
@@ -354,8 +481,27 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
                 }}
               />
             </div>
+            <form onSubmit={savePassword} className="mt-4 space-y-1.5" noValidate>
+              <Label htmlFor="reset-password">
+                {q.data.hasPassword ? "Password badla (Reset)" : "Login Password set kara"}
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="reset-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={`Kamit kami ${MIN_PASSWORD} akshare`}
+                  autoComplete="off"
+                  maxLength={72}
+                  className="h-12 text-base"
+                />
+                <Button type="submit" className="h-12 shrink-0" disabled={busy}>
+                  {busy ? <Loader2 className="animate-spin" /> : <KeyRound />} Save
+                </Button>
+              </div>
+            </form>
           </div>
-          <StudentReport detail={q.data} />
+          <StudentReport detail={q.data} phone={q.data.parentMobile ?? q.data.mobile} />
         </>
       ) : q.isError ? (
         <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
@@ -375,6 +521,8 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
   const act = useAction();
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [parentMobile, setParentMobile] = useState("");
+  const [password, setPassword] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -382,8 +530,15 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
     e.preventDefault();
     if (name.trim().length < 2) return void toast.error("Student che Naav bhara.");
     if (!/^[6-9]\d{9}$/.test(mobile)) return void toast.error("10 ankancha barobar Mobile Number bhara.");
+    if (parentMobile && !/^[6-9]\d{9}$/.test(parentMobile)) {
+      return void toast.error("Parent cha 10 ankancha barobar Mobile Number bhara.");
+    }
+    if (password.length < MIN_PASSWORD) return void toast.error(`Password kamit kami ${MIN_PASSWORD} akshari pahije.`);
     setBusy(true);
-    const saved = await act(adminAddStudentFn({ data: { token, name, mobile, photo } }), `${name.trim()} add zala ✔`);
+    const saved = await act(
+      adminAddStudentFn({ data: { token, name, mobile, parentMobile, studentClass: STUDENT_CLASS, password, photo } }),
+      `${name.trim()} add zala ✔`,
+    );
     setBusy(false);
     if (saved) onSaved();
   }
@@ -403,7 +558,13 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
           <Input id="new-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="h-12 text-base" />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="new-mobile">Mobile Number</Label>
+          <Label htmlFor="new-class">Class</Label>
+          <select id="new-class" className={selectClass} defaultValue={STUDENT_CLASS}>
+            <option value={STUDENT_CLASS}>{STUDENT_CLASS}</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="new-mobile">Mobile Number (Login sathi)</Label>
           <Input
             id="new-mobile"
             value={mobile}
@@ -414,10 +575,28 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="new-class">Class</Label>
-          <select id="new-class" className={selectClass} defaultValue={STUDENT_CLASS}>
-            <option value={STUDENT_CLASS}>{STUDENT_CLASS}</option>
-          </select>
+          <Label htmlFor="new-parent">Parent Mobile Number</Label>
+          <Input
+            id="new-parent"
+            value={parentMobile}
+            onChange={(e) => setParentMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            inputMode="numeric"
+            placeholder="10 digit number"
+            className="h-12 text-base"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="new-password">Login Password</Label>
+          <Input
+            id="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={`Kamit kami ${MIN_PASSWORD} akshare`}
+            autoComplete="off"
+            maxLength={72}
+            className="h-12 text-base"
+          />
+          <p className="text-xs text-muted-foreground">Ha Password student / parent la sanga. To surakshit (hashed) save hoto.</p>
         </div>
         <Button type="submit" size="xl" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <Save />} Save Student
@@ -542,7 +721,7 @@ function AttendanceManager({ token, students, today }: { token: string; students
   );
 }
 
-// ---------- 5. Fee ----------
+// ---------- 5. Fee + receipts ----------
 function FeeManager({
   token,
   students,
@@ -556,16 +735,27 @@ function FeeManager({
 }) {
   const act = useAction();
   const [busyTappa, setBusyTappa] = useState<number | null>(null);
+  const [mode, setMode] = useState<PaymentMode>("Cash");
+  const [fresh, setFresh] = useState<Receipt | null>(null);
   const student = students.find((s) => s.id === selectedId);
+
+  const detail = useQuery({
+    queryKey: ["admin", "student", selectedId],
+    queryFn: () => unwrap(adminStudentFn({ data: { token, studentId: selectedId ?? "" } })),
+    enabled: !!student,
+  });
+
   if (!student) return <EmptyStudents />;
+  const phone = student.parentMobile ?? student.mobile;
 
   async function setPaid(tappa: number, paid: boolean) {
     if (!student) return;
     setBusyTappa(tappa);
-    await act(
-      adminSetFeeFn({ data: { token, studentId: student.id, tappa, paid } }),
-      paid ? `${student.name} - Tappa ${tappa} Paid ✔` : `${student.name} - Tappa ${tappa} punha Pending kela`,
+    const receipt = await act(
+      adminSetFeeFn({ data: { token, studentId: student.id, tappa, paid, mode } }),
+      paid ? `Fees Bharli ✔ ${student.name} - Tappa ${tappa} (${mode})` : `${student.name} - Tappa ${tappa} punha Pending kela`,
     );
+    setFresh(paid && receipt ? receipt : null);
     setBusyTappa(null);
   }
 
@@ -573,12 +763,42 @@ function FeeManager({
     <div className="space-y-4">
       <div className="rounded-2xl border bg-card p-4 shadow-card">
         <h2 className="mb-3 text-lg font-bold">Fee Management</h2>
-        <StudentSelect students={students} value={student.id} onChange={onSelect} />
+        <StudentSelect
+          students={students}
+          value={student.id}
+          onChange={(id) => {
+            setFresh(null);
+            onSelect(id);
+          }}
+        />
         <div className="mt-3 flex items-center gap-3">
           <StudentAvatar photo={student.photo} name={student.name} size="sm" />
           <span className="font-semibold">{student.name}</span>
         </div>
+        <p className="mb-1.5 mt-4 text-sm font-semibold">Payment Mode</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment Mode">
+          {PAYMENT_MODES.map((m) => (
+            <Button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              variant={mode === m ? "default" : "outline"}
+              onClick={() => setMode(m)}
+            >
+              {mode === m ? <Check /> : null} {m}
+            </Button>
+          ))}
+        </div>
       </div>
+
+      {fresh && fresh.studentId === student.id ? (
+        <div className="rounded-2xl border bg-card p-4 shadow-card">
+          <h2 className="mb-2 text-lg font-bold text-success">Fees Bharli ✔ Receipt tayar ahe</h2>
+          <ReceiptCard receipt={fresh} phone={phone} highlight />
+        </div>
+      ) : null}
+
       <FeeSection
         paidTappe={student.paidTappe}
         action={(tappa, paid) =>
@@ -593,6 +813,103 @@ function FeeManager({
           )
         }
       />
+
+      <Section icon={<FileText />} title="Receipt History">
+        {detail.data ? (
+          <ReceiptList receipts={detail.data.receipts} phone={phone} />
+        ) : (
+          <p className="py-2 text-sm text-muted-foreground">{detail.isError ? "Receipts load zalya nahit." : "Load hot ahe..."}</p>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+// ---------- 7. Date-wise records ----------
+function RecordsManager({ token, today }: { token: string; today: string }) {
+  const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
+  const [to, setTo] = useState(today);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
+
+  const q = useQuery({
+    queryKey: ["admin", "records", from, to],
+    queryFn: () => unwrap(adminRecordsFn({ data: { token, from, to } })),
+    enabled: valid,
+  });
+
+  const byDate = new Map<string, { name: string; present: boolean; studentId: string }[]>();
+  for (const a of q.data?.attendance ?? []) {
+    const rows = byDate.get(a.date) ?? [];
+    rows.push(a);
+    byDate.set(a.date, rows);
+  }
+  const receipts = q.data?.receipts ?? [];
+  const collected = receipts.filter((r) => !r.cancelled).reduce((sum, r) => sum + r.amount, 0);
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-2xl border bg-card p-4 shadow-card">
+        <h2 className="mb-3 text-lg font-bold">Date Wise Records</h2>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="rec-from">Date pasun</Label>
+            <Input id="rec-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="h-12" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rec-to">Date paryant</Label>
+            <Input id="rec-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className="h-12" />
+          </div>
+        </div>
+        {!valid ? <p className="mt-2 text-sm font-semibold text-destructive">Date barobar nivda.</p> : null}
+      </section>
+
+      {q.isLoading ? (
+        <div className="flex justify-center py-8 text-primary">
+          <Loader2 className="size-6 animate-spin" />
+        </div>
+      ) : q.isError ? (
+        <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
+          Records load zale nahit. Punha try kara.
+        </p>
+      ) : q.data ? (
+        <>
+          <Section
+            icon={<IndianRupee />}
+            title="Fees (Receipts)"
+            aside={<span className="text-sm font-bold text-success" data-testid="records-collected">Jama {rupees(collected)}</span>}
+          >
+            <ReceiptList receipts={receipts} showName emptyText="Ya tarkhanmadhe fee bharli nahi." />
+          </Section>
+          <Section icon={<CalendarCheck />} title="Attendance (Hajeri)">
+            {byDate.size === 0 ? (
+              <p className="py-3 text-sm text-muted-foreground">Ya tarkhanmadhe attendance bharli nahi.</p>
+            ) : (
+              <div className="space-y-3">
+                {[...byDate].map(([date, rows]) => (
+                  <div key={date} className="rounded-xl bg-muted p-3" data-testid="records-day">
+                    <div className="flex items-center justify-between text-sm font-bold">
+                      <span>{formatDate(date)}</span>
+                      <span className="text-success">
+                        {rows.filter((r) => r.present).length}/{rows.length} Present
+                      </span>
+                    </div>
+                    <ul className="mt-1 divide-y text-sm">
+                      {rows.map((r) => (
+                        <li key={r.studentId} className="flex items-center justify-between py-1.5">
+                          <span className="truncate">{r.name}</span>
+                          <span className={cn("shrink-0 font-semibold", r.present ? "text-success" : "text-destructive")}>
+                            {r.present ? "Present" : "Absent"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -712,6 +1029,11 @@ function MarksManager({
       <p className="mt-2 text-xs text-muted-foreground">
         Tip: tech Subject + Test Name punha save kela tar june marks badaltil.
       </p>
+      <Button asChild variant="soft" className="mt-3 w-full">
+        <Link to="/ranking">
+          <Trophy /> Leaderboard (Ranking) paha
+        </Link>
+      </Button>
     </Section>
   );
 }

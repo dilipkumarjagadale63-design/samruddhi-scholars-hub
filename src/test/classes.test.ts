@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { TAPPE, TOTAL_FEE, attendancePercent, feeSummary } from "@/lib/classes";
+import {
+  DEACTIVATED_MESSAGE,
+  LOCK_MINUTES,
+  MAX_LOGIN_FAILS,
+  PAYMENT_MODES,
+  TAPPE,
+  TOTAL_FEE,
+  attendancePercent,
+  balanceAfterPaying,
+  feeSummary,
+  rankEntries,
+} from "@/lib/classes";
 
 describe("fee rules", () => {
   it("total fee is 20000 = 5 tappe x 4000", () => {
@@ -33,5 +44,33 @@ describe("attendance rules", () => {
 
   it("no marked days is 0%", () => {
     expect(attendancePercent(0, 0)).toBe(0);
+  });
+});
+
+describe("leaderboard ranking", () => {
+  it("sorts high to low and gives equal marks the same rank", () => {
+    const ranked = rankEntries([{ marks: 12 }, { marks: 18 }, { marks: 15 }, { marks: 15 }]);
+    expect(ranked.map((r) => r.marks)).toEqual([18, 15, 15, 12]);
+    expect(ranked.map((r) => r.rank)).toEqual([1, 2, 2, 4]);
+  });
+});
+
+describe("login and receipt rules", () => {
+  it("5 wrong passwords lock the account for 15 minutes", () => {
+    expect(MAX_LOGIN_FAILS).toBe(5);
+    expect(LOCK_MINUTES).toBe(15);
+  });
+
+  it("deactivated students see the fixed message", () => {
+    expect(DEACTIVATED_MESSAGE).toBe("Tumche Account Band Ahe, Sir na Sampark Kara");
+  });
+
+  it("receipt balance after paying Tappa 3 on top of 1 and 2 is 8000", () => {
+    expect(balanceAfterPaying([1, 2], 3)).toBe(8000);
+    expect(balanceAfterPaying([], 1)).toBe(16000);
+  });
+
+  it("payment modes are Cash and UPI", () => {
+    expect([...PAYMENT_MODES]).toEqual(["Cash", "UPI"]);
   });
 });

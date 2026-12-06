@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoginShell } from "@/components/Brand";
-import { ApiError, session, unwrap } from "@/lib/api";
+import { ApiError, notice, session, unwrap } from "@/lib/api";
 import { adminLoginFn } from "@/lib/classes.functions";
 
 export const Route = createFileRoute("/admin-login")({
@@ -33,6 +33,7 @@ function AdminLogin() {
 
   useEffect(() => {
     if (session.get("admin")) void navigate({ to: "/admin", replace: true });
+    else setError(notice.take());
   }, [navigate]);
 
   async function submit(e: React.FormEvent) {

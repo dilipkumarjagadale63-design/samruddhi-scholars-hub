@@ -123,8 +123,63 @@ export type Database = {
           },
         ]
       }
+      fee_receipts: {
+        Row: {
+          amount: number
+          balance_after: number
+          cancelled_at: string | null
+          created_at: string
+          id: string
+          mode: string
+          paid_on: string
+          receipt_no: number
+          student_class: string
+          student_id: string
+          student_name: string
+          tappa: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          balance_after: number
+          cancelled_at?: string | null
+          created_at?: string
+          id?: string
+          mode: string
+          paid_on: string
+          receipt_no?: number
+          student_class: string
+          student_id: string
+          student_name: string
+          tappa: number
+        }
+        Update: {
+          amount?: number
+          balance_after?: number
+          cancelled_at?: string | null
+          created_at?: string
+          id?: string
+          mode?: string
+          paid_on?: string
+          receipt_no?: number
+          student_class?: string
+          student_id?: string
+          student_name?: string
+          tappa?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fee_receipts_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
+          account: string | null
           created_at: string
           id: number
           ip: string
@@ -132,12 +187,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account?: string | null
           created_at?: string
           id?: never
           ip: string
           kind: string
         }
         Update: {
+          account?: string | null
           created_at?: string
           id?: never
           ip?: string
@@ -183,28 +240,43 @@ export type Database = {
       }
       students: {
         Row: {
+          active: boolean
           class: string
           created_at: string
           id: string
           mobile: string
           name: string
+          parent_mobile: string | null
+          password_hash: string | null
+          password_iterations: number | null
+          password_salt: string | null
           photo: string | null
         }
         ComputedFields: never
         Insert: {
+          active?: boolean
           class?: string
           created_at?: string
           id?: string
           mobile: string
           name: string
+          parent_mobile?: string | null
+          password_hash?: string | null
+          password_iterations?: number | null
+          password_salt?: string | null
           photo?: string | null
         }
         Update: {
+          active?: boolean
           class?: string
           created_at?: string
           id?: string
           mobile?: string
           name?: string
+          parent_mobile?: string | null
+          password_hash?: string | null
+          password_iterations?: number | null
+          password_salt?: string | null
           photo?: string | null
         }
         Relationships: []

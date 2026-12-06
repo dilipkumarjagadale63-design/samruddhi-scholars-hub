@@ -45,12 +45,44 @@ export function rupees(n: number) {
   return `₹${n.toLocaleString("en-IN")}`;
 }
 
+export const PAYMENT_MODES = ["Cash", "UPI"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+/** Login lock: this many wrong passwords locks the account for LOCK_MINUTES. */
+export const MAX_LOGIN_FAILS = 5;
+export const LOCK_MINUTES = 15;
+/** A logged-in screen left untouched this long logs itself out. */
+export const IDLE_MINUTES = 15;
+export const MIN_PASSWORD = 6;
+
+export const DEACTIVATED_MESSAGE = "Tumche Account Band Ahe, Sir na Sampark Kara";
+export const RECEIPT_TITLE = "Samruddhi Scholars Hub, Barshi";
+
+/** Sorts high to low; equal marks share a rank and the next rank is skipped (1, 2, 2, 4). */
+export function rankEntries<T extends { marks: number }>(rows: readonly T[]): (T & { rank: number })[] {
+  const sorted = [...rows].sort((a, b) => b.marks - a.marks);
+  let rank = 0;
+  return sorted.map((row, i) => {
+    const prev = sorted[i - 1];
+    if (!prev || prev.marks !== row.marks) rank = i + 1;
+    return { ...row, rank };
+  });
+}
+
+/** Balance left after paying one more Tappa on top of the already paid ones. */
+export function balanceAfterPaying(paidTappe: readonly number[], tappa: number) {
+  return feeSummary([...paidTappe.filter((t) => t !== tappa), tappa]).remaining;
+}
+
 export type StudentSummary = {
   id: string;
   name: string;
   mobile: string;
+  parentMobile: string | null;
   class: string;
   photo: string | null;
+  active: boolean;
+  hasPassword: boolean;
   paidTappe: number[];
   presentDays: number;
   absentDays: number;
@@ -58,9 +90,26 @@ export type StudentSummary = {
 
 export type MarkRow = { id: string; subject: Subject; testName: string; marks: number };
 
+export type Receipt = {
+  id: string;
+  receiptNo: number;
+  studentId: string;
+  studentName: string;
+  studentClass: string;
+  tappa: number;
+  amount: number;
+  mode: PaymentMode;
+  balanceAfter: number;
+  paidOn: string;
+  cancelled: boolean;
+};
+
+export type AttendanceDay = { date: string; present: boolean };
+
 export type StudentDetail = StudentSummary & {
-  last15: { date: string; present: boolean }[];
+  attendance: AttendanceDay[];
   marks: MarkRow[];
+  receipts: Receipt[];
 };
 
 export type AdminOverview = {
@@ -68,6 +117,23 @@ export type AdminOverview = {
   today: string;
   todayPresent: number;
   todayMarked: number;
+};
+
+export type AdminRecords = {
+  attendance: { date: string; studentId: string; name: string; present: boolean }[];
+  receipts: Receipt[];
+};
+
+export type LeaderboardTest = {
+  key: string;
+  subject: Subject;
+  testName: string;
+  entries: { studentId: string; marks: number; rank: number }[];
+};
+
+export type Leaderboard = {
+  tests: LeaderboardTest[];
+  students: Record<string, { name: string; photo: string | null }>;
 };
 
 export type Result<T> =

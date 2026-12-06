@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Loader2, LogIn } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoginShell } from "@/components/Brand";
-import { ApiError, session, unwrap } from "@/lib/api";
+import { ApiError, notice, session, unwrap } from "@/lib/api";
 import { studentLoginFn } from "@/lib/classes.functions";
 
 export const Route = createFileRoute("/student-login")({
   head: () => ({
     meta: [
       { title: "Student Login | Samruddhi Classes, Barshi" },
-      { name: "description", content: "Student Login - tumche Naav ani Mobile Number taka ani fee, attendance, marks paha." },
+      { name: "description", content: "Student Login - Mobile Number ani Password taka ani fee, attendance, marks paha." },
       { property: "og:title", content: "Student Login | Samruddhi Classes, Barshi" },
-      { property: "og:description", content: "Naav ani Mobile Number ne login kara." },
+      { property: "og:description", content: "Mobile Number ani Password ne login kara." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -24,23 +24,25 @@ export const Route = createFileRoute("/student-login")({
 
 function StudentLogin() {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (session.get("student")) void navigate({ to: "/student", replace: true });
+    else setError(notice.take());
   }, [navigate]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (name.trim().length < 2) return setError("Tumche Naav taka.");
     if (!/^\d{10}$/.test(mobile)) return setError("10 ankancha Mobile Number taka.");
+    if (!password) return setError("Password taka.");
     setBusy(true);
     try {
-      const { token } = await unwrap(studentLoginFn({ data: { name, mobile } }));
+      const { token } = await unwrap(studentLoginFn({ data: { mobile, password } }));
       session.set("student", token);
       await navigate({ to: "/student", replace: true });
     } catch (err) {
@@ -51,19 +53,8 @@ function StudentLogin() {
   }
 
   return (
-    <LoginShell title="Student Login" hint="Tumche Naav ani class madhe dilela Mobile Number taka.">
+    <LoginShell title="Student / Parent Login" hint="Mobile Number ani Sir ni dilela Password taka.">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <div className="space-y-1.5">
-          <Label htmlFor="name">Student Name (Naav)</Label>
-          <Input
-            id="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Tumche Naav"
-            autoComplete="given-name"
-            className="h-12 text-base"
-          />
-        </div>
         <div className="space-y-1.5">
           <Label htmlFor="mobile">Mobile Number</Label>
           <Input
@@ -72,9 +63,31 @@ function StudentLogin() {
             onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
             placeholder="10 digit number"
             inputMode="numeric"
-            autoComplete="tel-national"
+            autoComplete="username"
             className="h-12 text-base"
           />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Password</Label>
+          <div className="relative">
+            <Input
+              id="password"
+              type={show ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              maxLength={72}
+              className="h-12 pr-12 text-base"
+            />
+            <button
+              type="button"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? "Password lapva" : "Password dakhva"}
+              className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground"
+            >
+              {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+            </button>
+          </div>
         </div>
         {error ? (
           <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm font-semibold text-destructive">
@@ -84,6 +97,7 @@ function StudentLogin() {
         <Button type="submit" size="xl" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <LogIn />} Login
         </Button>
+        <p className="text-center text-xs text-muted-foreground">Password visarla? Sir na sampark kara.</p>
       </form>
     </LoginShell>
   );

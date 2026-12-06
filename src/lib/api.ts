@@ -1,4 +1,4 @@
-import type { Result } from "@/lib/classes";
+import { IDLE_MINUTES, type Result } from "@/lib/classes";
 
 export class ApiError extends Error {
   unauthorized: boolean;
@@ -25,12 +25,23 @@ export function isUnauthorized(e: unknown) {
 
 type Role = "student" | "admin";
 const key = (role: Role) => `samruddhi_${role}_token`;
+const activeKey = (role: Role) => `samruddhi_${role}_active_at`;
+const NOTICE_KEY = "samruddhi_notice";
+export const IDLE_MS = IDLE_MINUTES * 60 * 1000;
 
 export const session = {
+  /** The saved login, or null when there is none or it sat unused longer than the idle limit. */
   get(role: Role): string | null {
     if (typeof window === "undefined") return null;
     try {
-      return window.localStorage.getItem(key(role));
+      const token = window.localStorage.getItem(key(role));
+      if (!token) return null;
+      const at = Number(window.localStorage.getItem(activeKey(role)));
+      if (at && Date.now() - at > IDLE_MS) {
+        session.clear(role);
+        return null;
+      }
+      return token;
     } catch {
       return null;
     }
@@ -38,15 +49,54 @@ export const session = {
   set(role: Role, token: string) {
     try {
       window.localStorage.setItem(key(role), token);
+      window.localStorage.setItem(activeKey(role), String(Date.now()));
     } catch {
       /* storage blocked */
+    }
+  },
+  /** Records that the user just did something. */
+  touch(role: Role) {
+    try {
+      if (window.localStorage.getItem(key(role))) {
+        window.localStorage.setItem(activeKey(role), String(Date.now()));
+      }
+    } catch {
+      /* storage blocked */
+    }
+  },
+  lastActive(role: Role): number {
+    try {
+      return Number(window.localStorage.getItem(activeKey(role))) || Date.now();
+    } catch {
+      return Date.now();
     }
   },
   clear(role: Role) {
     try {
       window.localStorage.removeItem(key(role));
+      window.localStorage.removeItem(activeKey(role));
     } catch {
       /* storage blocked */
+    }
+  },
+};
+
+/** One-time message shown on the next login screen (e.g. why the user was logged out). */
+export const notice = {
+  set(message: string) {
+    try {
+      window.sessionStorage.setItem(NOTICE_KEY, message);
+    } catch {
+      /* storage blocked */
+    }
+  },
+  take(): string {
+    try {
+      const m = window.sessionStorage.getItem(NOTICE_KEY) ?? "";
+      window.sessionStorage.removeItem(NOTICE_KEY);
+      return m;
+    } catch {
+      return "";
     }
   },
 };

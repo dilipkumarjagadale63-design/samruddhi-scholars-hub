@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
-import { BarChart3, CalendarCheck, Check, IndianRupee, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { BarChart3, CalendarCheck, Check, IndianRupee, ReceiptText, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ReceiptList } from "@/components/Receipts";
 import {
   MAX_MARKS,
   TAPPE,
@@ -140,11 +143,21 @@ export function FeeSection({ paidTappe, action }: { paidTappe: number[]; action?
   );
 }
 
-export function StudentReport({ detail }: { detail: StudentDetail }) {
+export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?: string | null }) {
   const pct = attendancePercent(detail.presentDays, detail.absentDays);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const filtered = from || to;
+  const days = filtered
+    ? detail.attendance.filter((d) => (!from || d.date >= from) && (!to || d.date <= to))
+    : detail.attendance.slice(0, 15);
   return (
     <div className="space-y-4">
       <FeeSection paidTappe={detail.paidTappe} />
+
+      <Section icon={<ReceiptText />} title="Fee Receipts (History)">
+        <ReceiptList receipts={detail.receipts} phone={phone ?? null} emptyText="Ajun fee bharli nahi, mhanun receipt nahi." />
+      </Section>
 
       <Section icon={<CalendarCheck />} title="Attendance (Hajeri)">
         <div className="grid grid-cols-3 gap-2">
@@ -152,12 +165,26 @@ export function StudentReport({ detail }: { detail: StudentDetail }) {
           <StatBox label="Absent Days" value={detail.absentDays} tone="danger" />
           <StatBox label="Attendance %" value={<span data-testid="attendance-percent">{pct}%</span>} />
         </div>
-        <h3 className="mb-1 mt-4 text-sm font-semibold text-muted-foreground">Last 15 Days</h3>
-        {detail.last15.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">Ajun attendance bharli nahi.</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="att-from">Date pasun</Label>
+            <Input id="att-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-11" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="att-to">Date paryant</Label>
+            <Input id="att-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-11" />
+          </div>
+        </div>
+        <h3 className="mb-1 mt-3 text-sm font-semibold text-muted-foreground">
+          {filtered ? `Nivadlelya tarkha (${days.length} divas)` : "Last 15 Days"}
+        </h3>
+        {days.length === 0 ? (
+          <p className="py-3 text-sm text-muted-foreground">
+            {filtered ? "Ya tarkhanmadhe attendance nahi." : "Ajun attendance bharli nahi."}
+          </p>
         ) : (
           <ul className="divide-y">
-            {detail.last15.map((d) => (
+            {days.map((d) => (
               <li key={d.date} className="flex items-center justify-between py-2 text-sm">
                 <span>{formatDate(d.date)}</span>
                 {d.present ? (

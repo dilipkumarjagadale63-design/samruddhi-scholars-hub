@@ -9,7 +9,7 @@ const studentId = z.uuid();
 const photo = z.string().max(200_000);
 
 export const studentLoginFn = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ name: z.string().max(100), mobile: z.string().max(20) }))
+  .inputValidator(z.object({ mobile: z.string().max(20), password: z.string().max(200) }))
   .handler(async ({ data }) => (await server()).studentLogin(data));
 
 export const adminLoginFn = createServerFn({ method: "POST" })
@@ -38,6 +38,9 @@ export const adminAddStudentFn = createServerFn({ method: "POST" })
       token,
       name: z.string().max(100),
       mobile: z.string().max(20),
+      parentMobile: z.string().max(20),
+      studentClass: z.string().max(10),
+      password: z.string().max(200),
       photo: photo.nullable(),
     }),
   )
@@ -62,7 +65,7 @@ export const adminSaveAttendanceFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => (await server()).adminSaveAttendance(data));
 
 export const adminSetFeeFn = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token, studentId, tappa: z.number(), paid: z.boolean() }))
+  .inputValidator(z.object({ token, studentId, tappa: z.number(), paid: z.boolean(), mode: z.string().max(10) }))
   .handler(async ({ data }) => (await server()).adminSetFee(data));
 
 export const adminSaveMarksFn = createServerFn({ method: "POST" })
@@ -76,3 +79,23 @@ export const adminSaveMarksFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => (await server()).adminSaveMarks(data));
+
+export const leaderboardFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ top: z.number().int().min(1).max(10).optional() }))
+  .handler(async ({ data }) => (await server()).leaderboard(data));
+
+export const adminRecordsFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, from: z.string().max(10), to: z.string().max(10) }))
+  .handler(async ({ data }) => (await server()).adminRecords(data));
+
+export const adminSetPasswordFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId, password: z.string().max(200) }))
+  .handler(async ({ data }) => (await server()).adminSetPassword(data));
+
+export const adminSetActiveFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId, active: z.boolean() }))
+  .handler(async ({ data }) => (await server()).adminSetActive(data));
+
+export const adminDeleteStudentFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, studentId }))
+  .handler(async ({ data }) => (await server()).adminDeleteStudent(data));

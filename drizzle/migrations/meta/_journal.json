@@ -8,6 +8,13 @@
       "when": 1796568125383,
       "tag": "0000_samruddhi_classes_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796577838615,
+      "tag": "0001_passwords_receipts_live_updates",
+      "breakpoints": true
     }
   ]
 }

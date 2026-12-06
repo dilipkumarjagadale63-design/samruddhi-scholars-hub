@@ -1,12 +1,16 @@
-import { useEffect } from "react";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, LogOut, Phone } from "lucide-react";
+import { CheckCircle2, Loader2, LogOut, Phone, Trophy } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TopBar } from "@/components/Brand";
 import { StudentAvatar } from "@/components/StudentAvatar";
 import { StudentReport } from "@/components/StudentReport";
-import { isUnauthorized, session, unwrap } from "@/lib/api";
+import { useIdleLogout } from "@/hooks/use-idle-logout";
+import { useLiveUpdates } from "@/hooks/use-live-updates";
+import { ApiError, isUnauthorized, notice, session, unwrap } from "@/lib/api";
+import { formatDate, rupees } from "@/lib/classes";
 import { logoutFn, studentDashboardFn } from "@/lib/classes.functions";
 
 export const Route = createFileRoute("/student")({
@@ -36,17 +40,41 @@ function StudentDashboard() {
   const q = useQuery({
     queryKey: ["student", "dashboard"],
     queryFn: () => unwrap(studentDashboardFn({ data: { token } })),
-    refetchInterval: 5000,
+    refetchInterval: 15000, // safety net; live updates below refresh instantly
     refetchOnWindowFocus: true,
     retry: (count, err) => !isUnauthorized(err) && count < 2,
   });
 
+  useLiveUpdates(() => void q.refetch());
+
   useEffect(() => {
     if (isUnauthorized(q.error)) {
       session.clear("student");
+      queryClient.removeQueries({ queryKey: ["student"] });
+      if (q.error instanceof ApiError) notice.set(q.error.message);
       void navigate({ to: "/student-login", replace: true });
     }
-  }, [q.error, navigate]);
+  }, [q.error, navigate, queryClient]);
+
+  useIdleLogout("student", () => {
+    session.clear("student");
+    queryClient.removeQueries({ queryKey: ["student"] });
+    void logoutFn({ data: { token } }).catch(() => undefined);
+    notice.set("Khup vel app vaparla nahi, mhanun Logout zala. Punha login kara.");
+    void navigate({ to: "/student-login", replace: true });
+  });
+
+  // "Fees Bharli" pops up the moment Sir marks a Tappa paid while this screen is open.
+  const latest = q.data?.receipts.find((r) => !r.cancelled);
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!q.data) return;
+    const no = latest?.receiptNo ?? 0;
+    if (seen.current !== null && no > seen.current && latest) {
+      toast.success(`Fees Bharli ✔ Tappa ${latest.tappa} - ${rupees(latest.amount)}`);
+    }
+    seen.current = no;
+  }, [q.data, latest]);
 
   async function logout() {
     session.clear("student");
@@ -78,7 +106,29 @@ function StudentDashboard() {
                 </p>
               </div>
             </section>
+            {latest ? (
+              <section
+                data-testid="fees-bharli"
+                className="flex items-start gap-3 rounded-2xl border border-success bg-success-soft p-4 shadow-card"
+              >
+                <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-success" />
+                <div className="min-w-0">
+                  <div className="font-display text-lg font-bold leading-tight text-success">Fees Bharli ✔</div>
+                  <p className="text-sm">
+                    Tappa {latest.tappa} - {rupees(latest.amount)} ({latest.mode}) · {formatDate(latest.paidOn)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Receipt No. {latest.receiptNo} · Rahili Fee {rupees(latest.balanceAfter)}
+                  </p>
+                </div>
+              </section>
+            ) : null}
             <StudentReport detail={q.data} />
+            <Button asChild variant="soft" size="xl" className="w-full">
+              <Link to="/ranking">
+                <Trophy /> Leaderboard (Ranking) paha
+              </Link>
+            </Button>
             <Button variant="outline" size="xl" className="w-full" onClick={logout}>
               <LogOut /> Logout
             </Button>

@@ -60,6 +60,12 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-destructive-soft: var(--destructive-soft);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-silver: var(--silver);
+  --color-silver-soft: var(--silver-soft);
+  --color-bronze: var(--bronze);
+  --color-bronze-soft: var(--bronze-soft);
   --font-display: "Baloo 2", "Mukta", system-ui, sans-serif;
   --font-sans: "Mukta", system-ui, sans-serif;
   --shadow-card: var(--elev-card);
@@ -107,6 +113,12 @@
   --success-soft: oklch(0.95 0.05 155);
   --warning: oklch(0.5 0.12 65);
   --warning-soft: oklch(0.95 0.06 85);
+  --gold: oklch(0.62 0.14 85);
+  --gold-soft: oklch(0.95 0.08 95);
+  --silver: oklch(0.52 0.03 255);
+  --silver-soft: oklch(0.94 0.012 255);
+  --bronze: oklch(0.52 0.11 50);
+  --bronze-soft: oklch(0.93 0.05 60);
   --border: oklch(0.91 0.02 252);
   --input: oklch(0.87 0.03 252);
   --ring: oklch(0.47 0.19 262);
