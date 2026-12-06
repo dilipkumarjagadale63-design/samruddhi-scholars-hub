@@ -35,6 +35,6 @@ use the editor.
 - All tables are locked (RLS on, no policies, service-role grants only); every read and write goes through `src/lib/classes.functions.ts` → `src/lib/classes.server.ts`, which checks the session role first. Why: the browser must never reach student data directly.
 - The admin password exists only as a PBKDF2 hash in `admin_credentials`; never put the plain password in code, migrations or tests. Why: the repo and bundle must not leak it.
 - Fee, attendance and marks rules live in `src/lib/classes.ts` (browser-safe) and are covered by `src/test/classes.test.ts`. Why: one source of truth for both dashboards.
-- Student photos are resized in the browser to a small square JPEG and stored as a data URL in `students.photo`; demo avatars are static files in `public/avatars`. Why: avoids a storage bucket for a small class list.
+- Student photos are resized in the browser to a small square JPEG and stored as a data URL in `students.photo`. Why: avoids a storage bucket for a small class list.
 - Server functions return `Result<T>` (`ok` / `error` / `unauthorized`) instead of throwing. Why: error text must reach the user unchanged in production.
 - The student dashboard polls every 5 seconds. Why: Sir's changes must appear without a refresh.
