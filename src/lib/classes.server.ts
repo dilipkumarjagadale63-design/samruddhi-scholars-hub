@@ -201,7 +201,7 @@ const toReceipt = (r: ReceiptRow): Receipt => ({
 async function loadSummaries(onlyId?: string): Promise<StudentSummary[]> {
   let sq = db
     .from("students")
-    .select("id, name, mobile, parent_mobile, class, photo, active, password_hash")
+    .select("id, name, mobile, parent_mobile, class, photo, active, deleted_at, password_hash")
     .order("created_at");
   let fq = db.from("fee_receipts").select("student_id, tappa").is("cancelled_at", null);
   let aq = db.from("attendance_stats").select("student_id, present_days, absent_days");
@@ -224,6 +224,7 @@ async function loadSummaries(onlyId?: string): Promise<StudentSummary[]> {
       class: st.class,
       photo: st.photo,
       active: st.active,
+      deletedAt: st.deleted_at,
       hasPassword: !!st.password_hash,
       paidTappe: fees
         .filter((x) => x.student_id === st.id)
@@ -380,27 +381,29 @@ export function studentDashboard(input: { token: string }) {
 export function leaderboard(input: { top?: number | undefined }) {
   return run(async (): Promise<Leaderboard> => {
     const [st, mk] = await Promise.all([
-      db.from("students").select("id, name, photo").eq("active", true),
+      db.from("students").select("id, name, photo, class").eq("active", true).is("deleted_at", null),
       db
         .from("marks")
         .select("student_id, subject, test_name, marks, created_at")
         .order("created_at", { ascending: false })
         .limit(5000),
     ]);
-    const students = new Map(list(st).map((s) => [s.id, { name: s.name, photo: s.photo }]));
-    const groups = new Map<string, { subject: Subject; testName: string; rows: { studentId: string; marks: number }[] }>();
+    const students = new Map(list(st).map((s) => [s.id, { name: s.name, photo: s.photo, batch: s.class }]));
+    const groups = new Map<string, { batch: string; subject: Subject; testName: string; rows: { studentId: string; marks: number }[] }>();
     for (const m of list(mk)) {
-      if (!students.has(m.student_id)) continue;
-      const key = `${m.subject}|${m.test_name}`;
+      const owner = students.get(m.student_id);
+      if (!owner) continue;
+      const key = `${owner.batch}|${m.subject}|${m.test_name}`;
       let g = groups.get(key); // first seen = newest, so Map order is newest test first
       if (!g) {
-        g = { subject: m.subject as Subject, testName: m.test_name, rows: [] };
+        g = { batch: owner.batch, subject: m.subject as Subject, testName: m.test_name, rows: [] };
         groups.set(key, g);
       }
       g.rows.push({ studentId: m.student_id, marks: m.marks });
     }
     let tests: LeaderboardTest[] = [...groups].map(([key, g]) => ({
       key,
+      batch: g.batch,
       subject: g.subject,
       testName: g.testName,
       entries: rankEntries(g.rows),
@@ -412,7 +415,7 @@ export function leaderboard(input: { top?: number | undefined }) {
     const out: Leaderboard["students"] = {};
     for (const id of used) {
       const s = students.get(id);
-      if (s) out[id] = s;
+      if (s) out[id] = { name: s.name, photo: s.photo };
     }
     return { tests, students: out };
   });
@@ -422,13 +425,16 @@ export function adminOverview(input: { token: string }) {
   return run(async (): Promise<AdminOverview> => {
     await requireSession(input.token, "admin");
     const today = todayIST();
-    const [students, att] = await Promise.all([
+    const [all, att] = await Promise.all([
       loadSummaries(),
-      db.from("attendance").select("present").eq("date", today),
+      db.from("attendance").select("student_id, present").eq("date", today),
     ]);
-    const rows = list(att);
+    const students = all.filter((s) => !s.deletedAt);
+    const ids = new Set(students.map((s) => s.id));
+    const rows = list(att).filter((r) => ids.has(r.student_id));
     return {
       students,
+      deleted: all.filter((s) => s.deletedAt),
       today,
       todayPresent: rows.filter((r) => r.present).length,
       todayMarked: rows.length,
@@ -451,7 +457,7 @@ export function adminRecords(input: { token: string; from: string; to: string })
       throw new UserError("Date barobar nivda.");
     }
     const [st, att, rc] = await Promise.all([
-      db.from("students").select("id, name"),
+      db.from("students").select("id, name, class"),
       db
         .from("attendance")
         .select("date, student_id, present")
@@ -467,13 +473,14 @@ export function adminRecords(input: { token: string; from: string; to: string })
         .order("receipt_no", { ascending: false })
         .limit(2000),
     ]);
-    const names = new Map(list(st).map((s) => [s.id, s.name]));
+    const owners = new Map(list(st).map((s) => [s.id, s]));
     return {
       attendance: list(att)
         .map((a) => ({
           date: a.date,
           studentId: a.student_id,
-          name: names.get(a.student_id) ?? "",
+          name: owners.get(a.student_id)?.name ?? "",
+          studentClass: owners.get(a.student_id)?.class ?? "",
           present: a.present,
         }))
         .sort((a, b) => (a.date === b.date ? a.name.localeCompare(b.name) : 0)),

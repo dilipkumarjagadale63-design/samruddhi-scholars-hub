@@ -13,6 +13,7 @@ export const TOTAL_FEE = TAPPE.reduce((sum, t) => sum + t.amount, 0);
 export const SUBJECTS = ["Maths", "Science", "English"] as const;
 export type Subject = (typeof SUBJECTS)[number];
 export const MAX_MARKS = 20;
+export const STUDENT_CLASS = "10th";
 export const BATCHES = ["8th", "9th", "10th"] as const;
 export type Batch = (typeof BATCHES)[number];
 export type BatchFilter = Batch | "All";

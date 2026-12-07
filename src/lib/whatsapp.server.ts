@@ -310,7 +310,7 @@ async function applyStatus(s: StatusUpdate): Promise<boolean> {
   if (found.error) throw found.error;
   const row = found.data;
   if (!row) return false;
-  const update: Record<string, string> = {};
+  const update: { status?: string; error?: string; sent_at?: string; delivered_at?: string; read_at?: string; failed_at?: string } = {};
   const col = TIME_COL[s.status as keyof typeof TIME_COL];
   // keep the first provider time for each state; a replay must not move it
   if (col && !row[col]) {
@@ -319,10 +319,10 @@ async function applyStatus(s: StatusUpdate): Promise<boolean> {
   }
   if (s.status === "failed") {
     // a late "failed" never hides a message that already reached the phone
-    if ((ORDER[row.status] ?? 0) < (ORDER["delivered"] ?? 3)) update["status"] = "failed";
-    update["error"] = JSON.stringify(s.errors ?? []).slice(0, 1000);
+    if ((ORDER[row.status] ?? 0) < (ORDER["delivered"] ?? 3)) update.status = "failed";
+    update.error = JSON.stringify(s.errors ?? []).slice(0, 1000);
   } else if (s.status in ORDER && (row.status === "failed" || (ORDER[s.status] ?? 0) > (ORDER[row.status] ?? 0))) {
-    update["status"] = s.status;
+    update.status = s.status;
   }
   if (Object.keys(update).length) {
     const saved = await db.from("whatsapp_messages").update(update).eq("id", row.id);
