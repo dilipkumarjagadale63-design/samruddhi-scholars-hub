@@ -1,8 +1,11 @@
 # Roadmap
-- [ ] Student login with mobile + password, 5-try lock, deactivated message
-- [ ] Fee receipts: Cash/UPI, receipt no, PDF, WhatsApp, history, "Fees Bharli"
-- [ ] Leaderboard: home Top 3 (public), /ranking page per test
-- [ ] Date-wise attendance + fee records (admin filter, student own history)
-- [ ] Remove student: deactivate / delete permanently, reactivate
-- [ ] Auto logout after inactivity
-- [ ] Instant updates (live signal) + verify
+- [ ] Batches 8th / 9th / 10th everywhere, parent mobile compulsory
+- [ ] Per-batch fee + Tappe set by Sir in Settings
+- [ ] Attendance auto WhatsApp message to parent
+- [ ] Fee reminder on the 1st, 9 AM (WhatsApp)
+- [ ] Admin leaderboard with batch filter
+- [ ] Notices on Home
+- [ ] Install popup + big install button + offline-ready app
+- [ ] Recycle Bin: delete, restore, permanent delete
+- [ ] Intro loading screen
+- [ ] WhatsApp settings page + connection

@@ -15,6 +15,13 @@
       "when": 1796577838615,
       "tag": "0001_passwords_receipts_live_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796609920077,
+      "tag": "0002_batches_notices_recycle_whatsapp",
+      "breakpoints": true
     }
   ]
 }

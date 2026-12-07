@@ -69,6 +69,25 @@ export type Database = {
           },
         ]
       }
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       attendance: {
         Row: {
           date: string
@@ -238,11 +257,31 @@ export type Database = {
           },
         ]
       }
+      notices: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       students: {
         Row: {
           active: boolean
           class: string
           created_at: string
+          deleted_at: string | null
           id: string
           mobile: string
           name: string
@@ -257,6 +296,7 @@ export type Database = {
           active?: boolean
           class?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           mobile: string
           name: string
@@ -270,6 +310,7 @@ export type Database = {
           active?: boolean
           class?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
           mobile?: string
           name?: string
@@ -278,6 +319,106 @@ export type Database = {
           password_iterations?: number | null
           password_salt?: string | null
           photo?: string | null
+        }
+        Relationships: []
+      }
+      whatsapp_messages: {
+        Row: {
+          body: string
+          created_at: string
+          delivered_at: string | null
+          error: string | null
+          failed_at: string | null
+          id: string
+          kind: string
+          read_at: string | null
+          ref_key: string
+          sent_at: string | null
+          status: string
+          student_id: string | null
+          student_name: string
+          to_mobile: string
+          wa_message_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          failed_at?: string | null
+          id?: string
+          kind: string
+          read_at?: string | null
+          ref_key: string
+          sent_at?: string | null
+          status?: string
+          student_id?: string | null
+          student_name?: string
+          to_mobile: string
+          wa_message_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          failed_at?: string | null
+          id?: string
+          kind?: string
+          read_at?: string | null
+          ref_key?: string
+          sent_at?: string | null
+          status?: string
+          student_id?: string | null
+          student_name?: string
+          to_mobile?: string
+          wa_message_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_messages_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_webhook_events: {
+        Row: {
+          attempts: number
+          delivery_id: string
+          event: string
+          id: number
+          last_tried_at: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          delivery_id: string
+          event: string
+          id?: never
+          last_tried_at?: string | null
+          payload: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Update: {
+          attempts?: number
+          delivery_id?: string
+          event?: string
+          id?: never
+          last_tried_at?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
         }
         Relationships: []
       }
