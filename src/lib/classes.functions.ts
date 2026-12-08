@@ -99,3 +99,33 @@ export const adminSetActiveFn = createServerFn({ method: "POST" })
 export const adminDeleteStudentFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({ token, studentId }))
   .handler(async ({ data }) => (await server()).adminDeleteStudent(data));
+
+export const siteInfoFn = createServerFn({ method: "POST" }).handler(async () => (await server()).siteInfo());
+
+export const adminSaveContactFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, number: z.string().max(20) }))
+  .handler(async ({ data }) => (await server()).adminSaveContact(data));
+
+export const requestOtpFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ mobile: z.string().max(20) }))
+  .handler(async ({ data }) => (await server()).requestOtp(data));
+
+export const resetPasswordFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ mobile: z.string().max(20), code: z.string().max(10), password: z.string().max(200) }))
+  .handler(async ({ data }) => (await server()).resetPassword(data));
+
+export const listVideosFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, role: z.enum(["student", "admin"]) }))
+  .handler(async ({ data }) => (await server()).listVideos(data));
+
+export const adminVideoUploadFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, fileName: z.string().max(200) }))
+  .handler(async ({ data }) => (await server()).adminVideoUpload(data));
+
+export const adminAddVideoFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, title: z.string().max(200), path: z.string().max(60).nullable(), url: z.string().max(600).nullable() }))
+  .handler(async ({ data }) => (await server()).adminAddVideo(data));
+
+export const adminDeleteVideoFn = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token, videoId: z.uuid() }))
+  .handler(async ({ data }) => (await server()).adminDeleteVideo(data));

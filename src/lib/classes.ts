@@ -14,11 +14,6 @@ export const SUBJECTS = ["Maths", "Science", "English"] as const;
 export type Subject = (typeof SUBJECTS)[number];
 export const MAX_MARKS = 20;
 export const STUDENT_CLASS = "10th";
-export const BATCHES = ["8th", "9th", "10th"] as const;
-export type Batch = (typeof BATCHES)[number];
-export type BatchFilter = Batch | "All";
-export const isBatch = (s: string): s is Batch => (BATCHES as readonly string[]).includes(s);
-
 export function feeSummary(paidTappe: readonly number[]) {
   const paid = TAPPE.filter((t) => paidTappe.includes(t.no)).reduce((s, t) => s + t.amount, 0);
   const remaining = TOTAL_FEE - paid;
@@ -49,13 +44,6 @@ export function rupees(n: number) {
   return `₹${n.toLocaleString("en-IN")}`;
 }
 
-/** Date as written inside WhatsApp messages, e.g. "07 Dec 2026". */
-export function messageDate(date: string) {
-  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
-}
-
 /** Month name in India time, e.g. "December". */
 export function monthNameIST(now: Date = new Date()) {
   return new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" }).format(
@@ -63,18 +51,40 @@ export function monthNameIST(now: Date = new Date()) {
   );
 }
 
-/** WhatsApp text sent to the parent when Sir marks Present / Absent. */
-export function attendanceMessage(name: string, date: string, present: boolean) {
-  return `Namaskar, ${name} aaj ${date} la Class la ${present ? "aala ahe" : "aala nahi"}. - Samruddhi Classes`;
+/** WhatsApp text sent to the parent after Sir saves attendance. */
+export function attendanceMessage(name: string, present: boolean) {
+  return `Aaj ${name} Tuition la ${present ? "Present" : "Absent"} aahe.`;
 }
 
-/** WhatsApp fee reminder sent on the 1st of every month. */
+/** WhatsApp fee reminder for a student with fee still pending. */
 export function feeReminderMessage(name: string, month: string, amount: number | string) {
   return `Namaskar, ${name} chi ${month} mahinyachi Fees Rs. ${amount} rahili ahe. - Samruddhi Classes`;
 }
 
-/** Fee reminder: day of month and India-time hour it goes out. */
-export const FEE_REMINDER = { day: 1, hourIST: 9 } as const;
+/** Forgot-password OTP: how long a code works and how many wrong tries it survives. */
+export const OTP_MINUTES = 10;
+export const OTP_MAX_TRIES = 5;
+
+/** WhatsApp text Sir sends with the password-reset OTP. */
+export function otpMessage(name: string, code: string) {
+  return `Samruddhi Classes: ${name} cha Password Reset OTP ${code} aahe. Ha OTP ${OTP_MINUTES} minute chalel. Konala sangu naka.`;
+}
+
+/** Serial number as shown everywhere, e.g. SAP-001. */
+export function serialLabel(n: number) {
+  return `SAP-${String(n).padStart(3, "0")}`;
+}
+
+/** Total Score = all test marks added up; `max` is what those tests were out of. */
+export function totalScore(marks: readonly number[]) {
+  return { score: marks.reduce((s, m) => s + m, 0), max: marks.length * MAX_MARKS };
+}
+
+/** wa.me link that opens a chat with this Indian mobile number and the text typed in. */
+export function whatsappLink(mobile: string | null | undefined, text: string) {
+  const to = mobile && /^[6-9]\d{9}$/.test(mobile) ? `91${mobile}` : "";
+  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+}
 
 export const PAYMENT_MODES = ["Cash", "UPI"] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
@@ -107,6 +117,9 @@ export function balanceAfterPaying(paidTappe: readonly number[], tappa: number) 
 
 export type StudentSummary = {
   id: string;
+  serialNo: number;
+  totalScore: number;
+  maxScore: number;
   name: string;
   mobile: string;
   parentMobile: string | null;
@@ -148,6 +161,10 @@ export type AdminOverview = {
   students: StudentSummary[];
   /** Recycle Bin */
   deleted: StudentSummary[];
+  /** Students waiting for a password-reset OTP from Sir. */
+  otps: OtpRequest[];
+  /** Sir's WhatsApp / contact number (10 digits) or "". */
+  contact: string;
   today: string;
   todayPresent: number;
   todayMarked: number;
@@ -163,39 +180,37 @@ export type LeaderboardTest = {
   batch: string;
   subject: Subject;
   testName: string;
-  entries: { studentId: string; marks: number; rank: number }[];
+  entries: { studentId: string; marks: number; rank: number; outOf?: number }[];
 };
 
 export type Leaderboard = {
   tests: LeaderboardTest[];
+  /** Everyone ranked by Total Score. */
+  overall: LeaderboardTest["entries"];
   students: Record<string, { name: string; photo: string | null }>;
 };
 
-export type Notice = { id: string; body: string; createdAt: string };
+export type OtpRequest = { id: string; studentName: string; toMobile: string; code: string; createdAt: string };
 
-export type AdminMark = { studentId: string; subject: Subject; testName: string; marks: number };
+export type Video = { id: string; title: string; src: string; kind: "file" | "youtube" | "link"; createdAt: string };
 
-export type WhatsappSettings = { attendance: boolean; feeReminder: boolean };
-export type WhatsappMessage = {
-  id: string;
-  studentName: string;
-  toMobile: string;
-  kind: string;
-  body: string;
-  status: string;
-  error: string | null;
-  createdAt: string;
-};
-export type WhatsappStatus = {
-  connected: boolean;
-  number: string | null;
-  error: string | null;
-  templates: { name: string; status: string }[];
-  settings: WhatsappSettings;
-  messages: WhatsappMessage[];
-};
-/** What happened to the parent messages after saving attendance. */
-export type SendResult = { whatsapp: "off" | "paused" | "sent"; sent: number; failed: number; error: string | null };
+/** Turns a YouTube link into its embed address, or null when it is not YouTube. */
+export function youtubeEmbed(url: string) {
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{11})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+}
+
+/** Date and time in India, e.g. "08 Dec 2026, 6:30 pm". */
+export function formatDateTime(iso: string) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
 
 export type Result<T> =
   | { ok: true; data: T }

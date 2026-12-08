@@ -6,6 +6,8 @@ import {
   MAX_LOGIN_FAILS,
   MAX_MARKS,
   MIN_PASSWORD,
+  OTP_MAX_TRIES,
+  OTP_MINUTES,
   PAYMENT_MODES,
   STUDENT_CLASS,
   SUBJECTS,
@@ -13,11 +15,15 @@ import {
   balanceAfterPaying,
   rankEntries,
   todayIST,
+  totalScore,
+  youtubeEmbed,
   type AdminOverview,
   type AdminRecords,
   type Leaderboard,
   type LeaderboardTest,
   type MarkRow,
+  type OtpRequest,
+  type Video,
   type PaymentMode,
   type Receipt,
   type Result,
@@ -90,6 +96,7 @@ function safeEqual(a: string, b: string) {
 
 // ---------- login throttling + sessions ----------
 type Kind = "admin" | "student";
+type Throttle = Kind | "otp";
 
 function clientIp() {
   const ip =
@@ -99,7 +106,7 @@ function clientIp() {
 }
 
 /** Blocks the login when this account (or this network) has too many recent wrong tries. */
-async function assertNotLocked(kind: Kind, account: string) {
+async function assertNotLocked(kind: Throttle, account: string) {
   const since = new Date(Date.now() - FAIL_WINDOW_MS).toISOString();
   const ip = clientIp();
   const fails = () =>
@@ -113,11 +120,11 @@ async function assertNotLocked(kind: Kind, account: string) {
   }
 }
 
-async function recordFail(kind: Kind, account: string) {
+async function recordFail(kind: Throttle, account: string) {
   must(await db.from("login_attempts").insert({ ip: clientIp(), kind, account }));
 }
 
-async function clearFails(kind: Kind, account: string) {
+async function clearFails(kind: Throttle, account: string) {
   await db.from("login_attempts").delete().eq("kind", kind).eq("account", account);
 }
 
@@ -201,23 +208,30 @@ const toReceipt = (r: ReceiptRow): Receipt => ({
 async function loadSummaries(onlyId?: string): Promise<StudentSummary[]> {
   let sq = db
     .from("students")
-    .select("id, name, mobile, parent_mobile, class, photo, active, deleted_at, password_hash")
-    .order("created_at");
+    .select("id, serial_no, name, mobile, parent_mobile, class, photo, active, deleted_at, password_hash")
+    .order("serial_no");
   let fq = db.from("fee_receipts").select("student_id, tappa").is("cancelled_at", null);
   let aq = db.from("attendance_stats").select("student_id, present_days, absent_days");
+  let mq = db.from("marks").select("student_id, marks").limit(10000);
   if (onlyId) {
+    mq = mq.eq("student_id", onlyId);
     sq = sq.eq("id", onlyId);
     fq = fq.eq("student_id", onlyId);
     aq = aq.eq("student_id", onlyId);
   }
-  const [s, f, a] = await Promise.all([sq, fq, aq]);
+  const [s, f, a, m] = await Promise.all([sq, fq, aq, mq]);
+  const marks = list(m);
   const students = list(s);
   const fees = list(f);
   const stats = list(a);
   return students.map((st) => {
     const stat = stats.find((x) => x.student_id === st.id);
+    const total = totalScore(marks.filter((x) => x.student_id === st.id).map((x) => x.marks));
     return {
       id: st.id,
+      serialNo: st.serial_no,
+      totalScore: total.score,
+      maxScore: total.max,
       name: st.name,
       mobile: st.mobile,
       parentMobile: st.parent_mobile,
@@ -393,7 +407,7 @@ export function leaderboard(input: { top?: number | undefined }) {
     for (const m of list(mk)) {
       const owner = students.get(m.student_id);
       if (!owner) continue;
-      const key = `${owner.batch}|${m.subject}|${m.test_name}`;
+      const key = `${m.subject}|${m.test_name}`;
       let g = groups.get(key); // first seen = newest, so Map order is newest test first
       if (!g) {
         g = { batch: owner.batch, subject: m.subject as Subject, testName: m.test_name, rows: [] };
@@ -401,6 +415,17 @@ export function leaderboard(input: { top?: number | undefined }) {
       }
       g.rows.push({ studentId: m.student_id, marks: m.marks });
     }
+    const totals = new Map<string, number[]>();
+    for (const m of list(mk)) {
+      if (!students.has(m.student_id)) continue;
+      totals.set(m.student_id, [...(totals.get(m.student_id) ?? []), m.marks]);
+    }
+    let overall = rankEntries(
+      [...totals].map(([studentId, all]) => {
+        const t = totalScore(all);
+        return { studentId, marks: t.score, outOf: t.max };
+      }),
+    );
     let tests: LeaderboardTest[] = [...groups].map(([key, g]) => ({
       key,
       batch: g.batch,
@@ -410,14 +435,15 @@ export function leaderboard(input: { top?: number | undefined }) {
     }));
     if (input.top) {
       tests = tests.slice(0, 1).map((t) => ({ ...t, entries: t.entries.slice(0, input.top) }));
+      overall = overall.slice(0, input.top);
     }
-    const used = new Set(tests.flatMap((t) => t.entries.map((e) => e.studentId)));
+    const used = new Set([...tests.flatMap((t) => t.entries), ...overall].map((e) => e.studentId));
     const out: Leaderboard["students"] = {};
     for (const id of used) {
       const s = students.get(id);
       if (s) out[id] = { name: s.name, photo: s.photo };
     }
-    return { tests, students: out };
+    return { tests, overall, students: out };
   });
 }
 
@@ -425,9 +451,11 @@ export function adminOverview(input: { token: string }) {
   return run(async (): Promise<AdminOverview> => {
     await requireSession(input.token, "admin");
     const today = todayIST();
-    const [all, att] = await Promise.all([
+    const [all, att, otps, contact] = await Promise.all([
       loadSummaries(),
       db.from("attendance").select("student_id, present").eq("date", today),
+      loadOtps(),
+      loadContact(),
     ]);
     const students = all.filter((s) => !s.deletedAt);
     const ids = new Set(students.map((s) => s.id));
@@ -435,6 +463,8 @@ export function adminOverview(input: { token: string }) {
     return {
       students,
       deleted: all.filter((s) => s.deletedAt),
+      otps,
+      contact,
       today,
       todayPresent: rows.filter((r) => r.present).length,
       todayMarked: rows.length,
@@ -505,7 +535,7 @@ export function adminAddStudent(input: {
     const parentMobile = cleanMobile(input.parentMobile);
     if (name.length < 2 || name.length > 60) throw new UserError("Student che Naav barobar bhara.");
     if (!isMobile(mobile)) throw new UserError("10 ankancha barobar Mobile Number bhara.");
-    if (parentMobile && !isMobile(parentMobile)) {
+    if (!isMobile(parentMobile)) {
       throw new UserError("Parent cha 10 ankancha barobar Mobile Number bhara.");
     }
     if (input.studentClass !== STUDENT_CLASS) throw new UserError("Class barobar nivda.");
@@ -519,7 +549,7 @@ export function adminAddStudent(input: {
         .insert({
           name,
           mobile,
-          parent_mobile: parentMobile || null,
+          parent_mobile: parentMobile,
           class: input.studentClass,
           photo: input.photo,
           ...(await hashPassword(input.password)),
@@ -697,6 +727,194 @@ export function adminSaveMarks(input: {
         { onConflict: "student_id,subject,test_name" },
       ),
     );
+    return true;
+  });
+}
+
+// ---------- settings ----------
+async function loadContact(): Promise<string> {
+  const row = must(await db.from("app_settings").select("value").eq("key", "contact").maybeSingle());
+  const v = row?.value;
+  return typeof v === "string" && isMobile(v) ? v : "";
+}
+
+/** Public: what the home page shows about how to reach Sir. */
+export function siteInfo() {
+  return run(async () => ({ contact: await loadContact() }));
+}
+
+export function adminSaveContact(input: { token: string; number: string }) {
+  return run(async () => {
+    await requireSession(input.token, "admin");
+    const number = cleanMobile(input.number);
+    if (!isMobile(number)) throw new UserError("10 ankancha barobar Mobile Number bhara.");
+    must(
+      await db
+        .from("app_settings")
+        .upsert({ key: "contact", value: number, updated_at: new Date().toISOString() }, { onConflict: "key" }),
+    );
+    return true;
+  });
+}
+
+// ---------- forgot password (OTP) ----------
+const OTP_REQUESTS_PER_WINDOW = 3;
+
+async function loadOtps(): Promise<OtpRequest[]> {
+  const rows = list(
+    await db
+      .from("password_otps")
+      .select("id, student_id, code, created_at")
+      .is("used_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(50),
+  );
+  if (rows.length === 0) return [];
+  const owners = list(
+    await db
+      .from("students")
+      .select("id, name, mobile, parent_mobile")
+      .in("id", rows.map((r) => r.student_id)),
+  );
+  const seen = new Set<string>();
+  const out: OtpRequest[] = [];
+  for (const r of rows) {
+    const s = owners.find((o) => o.id === r.student_id);
+    if (!s || seen.has(s.id)) continue; // newest code per student only
+    seen.add(s.id);
+    out.push({ id: r.id, studentName: s.name, toMobile: s.parent_mobile ?? s.mobile, code: r.code, createdAt: r.created_at });
+  }
+  return out;
+}
+
+/** Public: asks for a reset code. Answers the same whether or not the mobile is a student's. */
+export function requestOtp(input: { mobile: string }) {
+  return run(async () => {
+    const mobile = cleanMobile(input.mobile);
+    if (!isMobile(mobile)) throw new UserError("10 ankancha Mobile Number taka.");
+    await assertNotLocked("otp", mobile);
+    await recordFail("otp", mobile);
+    const student = must(await db.from("students").select("id, active").eq("mobile", mobile).is("deleted_at", null).maybeSingle());
+    if (!student || !student.active) return true;
+    const since = new Date(Date.now() - FAIL_WINDOW_MS).toISOString();
+    const recent = await db
+      .from("password_otps")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", student.id)
+      .gte("created_at", since);
+    if (recent.error) throw recent.error;
+    if ((recent.count ?? 0) >= OTP_REQUESTS_PER_WINDOW) return true;
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+    must(
+      await db.from("password_otps").insert({
+        student_id: student.id,
+        code: String(n % 1_000_000).padStart(6, "0"),
+        expires_at: new Date(Date.now() + OTP_MINUTES * 60 * 1000).toISOString(),
+      }),
+    );
+    await db.from("password_otps").delete().lt("expires_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+    return true;
+  });
+}
+
+/** Public: sets a new password when the OTP matches. */
+export function resetPassword(input: { mobile: string; code: string; password: string }) {
+  return run(async () => {
+    const mobile = cleanMobile(input.mobile);
+    const code = input.code.replace(/\D/g, "");
+    checkPassword(input.password);
+    const wrong = new UserError("Chukicha OTP kinva OTP chi vel sampli. Punha OTP magva.");
+    const student = must(await db.from("students").select("id, active").eq("mobile", mobile).is("deleted_at", null).maybeSingle());
+    if (!student || !student.active) throw wrong;
+    const otp = must(
+      await db
+        .from("password_otps")
+        .select("id, code, attempts")
+        .eq("student_id", student.id)
+        .is("used_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    );
+    if (!otp || otp.attempts >= OTP_MAX_TRIES) throw wrong;
+    if (code.length !== 6 || !safeEqual(code, otp.code)) {
+      must(await db.from("password_otps").update({ attempts: otp.attempts + 1 }).eq("id", otp.id));
+      throw wrong;
+    }
+    must(await db.from("password_otps").update({ used_at: new Date().toISOString() }).eq("student_id", student.id).is("used_at", null));
+    must(await db.from("students").update(await hashPassword(input.password)).eq("id", student.id));
+    must(await db.from("app_sessions").delete().eq("student_id", student.id));
+    await clearFails("student", mobile);
+    return true;
+  });
+}
+
+// ---------- videos ----------
+const VIDEO_BUCKET = "videos";
+const VIDEO_PATH = /^[0-9a-f-]{36}\.[a-z0-9]{1,5}$/;
+
+/** Videos, newest first, for a logged-in student or Sir. */
+export function listVideos(input: { token: string; role: Kind }) {
+  return run(async (): Promise<Video[]> => {
+    await requireSession(input.token, input.role);
+    const rows = list(await db.from("videos").select("id, title, path, url, created_at").order("created_at", { ascending: false }).limit(200));
+    const paths = rows.flatMap((r) => (r.path ? [r.path] : []));
+    const signed = new Map<string, string>();
+    if (paths.length > 0) {
+      const r = await db.storage.from(VIDEO_BUCKET).createSignedUrls(paths, 6 * 3600);
+      if (r.error) throw r.error;
+      for (const x of r.data) if (x.path && x.signedUrl) signed.set(x.path, x.signedUrl);
+    }
+    return rows.flatMap((r): Video[] => {
+      if (r.path) {
+        const src = signed.get(r.path);
+        return src ? [{ id: r.id, title: r.title, src, kind: "file", createdAt: r.created_at }] : [];
+      }
+      if (!r.url) return [];
+      const embed = youtubeEmbed(r.url);
+      return [{ id: r.id, title: r.title, src: embed ?? r.url, kind: embed ? "youtube" : "link", createdAt: r.created_at }];
+    });
+  });
+}
+
+/** Gives Sir a one-time address to upload a video file straight from his phone. */
+export function adminVideoUpload(input: { token: string; fileName: string }) {
+  return run(async () => {
+    await requireSession(input.token, "admin");
+    const ext = (input.fileName.toLowerCase().match(/\.([a-z0-9]{1,5})$/)?.[1]) ?? "mp4";
+    const path = `${crypto.randomUUID()}.${ext}`;
+    const r = await db.storage.from(VIDEO_BUCKET).createSignedUploadUrl(path);
+    if (r.error) throw r.error;
+    return { path, uploadToken: r.data.token };
+  });
+}
+
+export function adminAddVideo(input: { token: string; title: string; path: string | null; url: string | null }) {
+  return run(async () => {
+    await requireSession(input.token, "admin");
+    const title = cleanName(input.title);
+    if (title.length < 1 || title.length > 80) throw new UserError("Video che Naav bhara.");
+    if (input.path) {
+      if (!VIDEO_PATH.test(input.path)) throw new UserError("Video upload zala nahi. Punha try kara.");
+      must(await db.from("videos").insert({ title, path: input.path }));
+      return true;
+    }
+    const url = (input.url ?? "").trim();
+    if (url.length > 500 || !/^https:\/\/[^\s<>"']+$/.test(url)) throw new UserError("Video chi barobar Link taka (https://...).");
+    must(await db.from("videos").insert({ title, url }));
+    return true;
+  });
+}
+
+export function adminDeleteVideo(input: { token: string; videoId: string }) {
+  return run(async () => {
+    await requireSession(input.token, "admin");
+    const row = must(await db.from("videos").select("path").eq("id", input.videoId).maybeSingle());
+    if (!row) return true;
+    if (row.path) await db.storage.from(VIDEO_BUCKET).remove([row.path]);
+    must(await db.from("videos").delete().eq("id", input.videoId));
     return true;
   });
 }

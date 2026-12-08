@@ -276,6 +276,45 @@ export type Database = {
         }
         Relationships: []
       }
+      password_otps: {
+        Row: {
+          attempts: number
+          code: string
+          created_at: string
+          expires_at: string
+          id: string
+          student_id: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          student_id: string
+          used_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          code?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          student_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "password_otps_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       students: {
         Row: {
           active: boolean
@@ -290,6 +329,7 @@ export type Database = {
           password_iterations: number | null
           password_salt: string | null
           photo: string | null
+          serial_no: number
         }
         ComputedFields: never
         Insert: {
@@ -305,6 +345,7 @@ export type Database = {
           password_iterations?: number | null
           password_salt?: string | null
           photo?: string | null
+          serial_no?: number
         }
         Update: {
           active?: boolean
@@ -319,6 +360,32 @@ export type Database = {
           password_iterations?: number | null
           password_salt?: string | null
           photo?: string | null
+          serial_no?: number
+        }
+        Relationships: []
+      }
+      videos: {
+        Row: {
+          created_at: string
+          id: string
+          path: string | null
+          title: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          path?: string | null
+          title: string
+          url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          path?: string | null
+          title?: string
+          url?: string | null
         }
         Relationships: []
       }

@@ -15,8 +15,6 @@ import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as StudentLoginRouteImport } from './routes/student-login'
-import { Route as ApiPublicJobsFeeRemindersRouteImport } from './routes/api/public/jobs/fee-reminders'
-import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,18 +46,6 @@ const StudentLoginRoute = StudentLoginRouteImport.update({
   path: '/student-login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicJobsFeeRemindersRoute =
-  ApiPublicJobsFeeRemindersRouteImport.update({
-    id: '/api/public/jobs/fee-reminders',
-    path: '/api/public/jobs/fee-reminders',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicWhatsappWebhookRoute =
-  ApiPublicWhatsappWebhookRouteImport.update({
-    id: '/api/public/whatsapp/webhook',
-    path: '/api/public/whatsapp/webhook',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,8 +54,6 @@ export interface FileRoutesByFullPath {
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
-  '/api/public/jobs/fee-reminders': typeof ApiPublicJobsFeeRemindersRoute
-  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,8 +62,6 @@ export interface FileRoutesByTo {
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
-  '/api/public/jobs/fee-reminders': typeof ApiPublicJobsFeeRemindersRoute
-  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,30 +71,14 @@ export interface FileRoutesById {
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
-  '/api/public/jobs/fee-reminders': typeof ApiPublicJobsFeeRemindersRoute
-  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/admin'
-    | '/admin-login'
-    | '/ranking'
-    | '/student'
-    | '/student-login'
-    | '/api/public/jobs/fee-reminders'
-    | '/api/public/whatsapp/webhook'
+    '/' | '/admin' | '/admin-login' | '/ranking' | '/student' | '/student-login'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/admin'
-    | '/admin-login'
-    | '/ranking'
-    | '/student'
-    | '/student-login'
-    | '/api/public/jobs/fee-reminders'
-    | '/api/public/whatsapp/webhook'
+    '/' | '/admin' | '/admin-login' | '/ranking' | '/student' | '/student-login'
   id:
     | '__root__'
     | '/'
@@ -121,8 +87,6 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/student'
     | '/student-login'
-    | '/api/public/jobs/fee-reminders'
-    | '/api/public/whatsapp/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,8 +96,6 @@ export interface RootRouteChildren {
   RankingRoute: typeof RankingRoute
   StudentRoute: typeof StudentRoute
   StudentLoginRoute: typeof StudentLoginRoute
-  ApiPublicJobsFeeRemindersRoute: typeof ApiPublicJobsFeeRemindersRoute
-  ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -180,20 +142,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudentLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/jobs/fee-reminders': {
-      id: '/api/public/jobs/fee-reminders'
-      path: '/api/public/jobs/fee-reminders'
-      fullPath: '/api/public/jobs/fee-reminders'
-      preLoaderRoute: typeof ApiPublicJobsFeeRemindersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/whatsapp/webhook': {
-      id: '/api/public/whatsapp/webhook'
-      path: '/api/public/whatsapp/webhook'
-      fullPath: '/api/public/whatsapp/webhook'
-      preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -204,8 +152,6 @@ const rootRouteChildren: RootRouteChildren = {
   RankingRoute: RankingRoute,
   StudentRoute: StudentRoute,
   StudentLoginRoute: StudentLoginRoute,
-  ApiPublicJobsFeeRemindersRoute: ApiPublicJobsFeeRemindersRoute,
-  ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

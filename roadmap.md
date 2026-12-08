@@ -1,11 +1,10 @@
 # Roadmap
-- [ ] Batches 8th / 9th / 10th everywhere, parent mobile compulsory
-- [ ] Per-batch fee + Tappe set by Sir in Settings
-- [ ] Attendance auto WhatsApp message to parent
-- [ ] Fee reminder on the 1st, 9 AM (WhatsApp)
-- [ ] Admin leaderboard with batch filter
-- [ ] Notices on Home
-- [ ] Install popup + big install button + offline-ready app
-- [ ] Recycle Bin: delete, restore, permanent delete
-- [ ] Intro loading screen
-- [ ] WhatsApp settings page + connection
+- [ ] Attendance: default Present, "WhatsApp var Pathva" queue (wa.me), new message wording
+- [ ] Settings: Sender WhatsApp / contact number, shown on Home
+- [ ] Serial No SAP-001, Total Score, Overall Review, Total Score leaderboard (single batch)
+- [ ] Fees: Total/Bharli/Rahili, reminder, receipt opens parent's WhatsApp on Mark as Paid
+- [ ] Home: Sir + Madam photos, contact, install button, intro loading screen
+- [ ] Marathi / English toggle
+- [ ] Videos by Sir, newest first
+- [ ] Forgot password OTP (Sir sends on WhatsApp in one tap), login info saved
+- [ ] Final check of everything
