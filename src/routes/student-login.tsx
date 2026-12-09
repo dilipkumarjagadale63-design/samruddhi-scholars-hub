@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoginShell } from "@/components/Brand";
-import { ApiError, notice, session, unwrap } from "@/lib/api";
+import { ApiError, notice, remembered, session, unwrap } from "@/lib/api";
+import { useT } from "@/lib/lang";
 import { studentLoginFn } from "@/lib/classes.functions";
 
 export const Route = createFileRoute("/student-login")({
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/student-login")({
 
 function StudentLogin() {
   const navigate = useNavigate();
+  const t = useT();
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -32,7 +34,10 @@ function StudentLogin() {
 
   useEffect(() => {
     if (session.get("student")) void navigate({ to: "/student", replace: true });
-    else setError(notice.take());
+    else {
+      setError(notice.take());
+      setMobile(remembered.get("student"));
+    }
   }, [navigate]);
 
   async function submit(e: React.FormEvent) {
@@ -44,6 +49,7 @@ function StudentLogin() {
     try {
       const { token } = await unwrap(studentLoginFn({ data: { mobile, password } }));
       session.set("student", token);
+      remembered.set("student", mobile);
       await navigate({ to: "/student", replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Kahi tari chukla. Punha try kara.");
@@ -53,7 +59,7 @@ function StudentLogin() {
   }
 
   return (
-    <LoginShell title="Student / Parent Login" hint="Mobile Number ani Sir ni dilela Password taka.">
+    <LoginShell title="Student / Parent Login" hint={t("Mobile Number ani Sir ni dilela Password taka.")}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="mobile">Mobile Number</Label>
@@ -82,7 +88,7 @@ function StudentLogin() {
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
-              aria-label={show ? "Password lapva" : "Password dakhva"}
+              aria-label={show ? t("Password lapva") : t("Password dakhva")}
               className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground"
             >
               {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
@@ -91,13 +97,16 @@ function StudentLogin() {
         </div>
         {error ? (
           <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm font-semibold text-destructive">
-            {error}
+            {t(error)}
           </p>
         ) : null}
         <Button type="submit" size="xl" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <LogIn />} Login
         </Button>
-        <p className="text-center text-xs text-muted-foreground">Password visarla? Sir na sampark kara.</p>
+        <p className="text-center text-xs text-muted-foreground">{t("Login mahiti ya mobile var save rahil - punha punha login karayla nako.")}</p>
+        <Button asChild variant="ghost" className="w-full text-primary">
+          <Link to="/forgot-password">{t("Password visarla? OTP ne navin Password banva")}</Link>
+        </Button>
       </form>
     </LoginShell>
   );

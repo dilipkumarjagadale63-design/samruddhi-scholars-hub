@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatDate, rupees, type Receipt } from "@/lib/classes";
 import { downloadReceiptPdf, shareReceiptOnWhatsApp } from "@/lib/receipt";
+import { useT } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 
 export function ReceiptCard({
@@ -17,6 +18,7 @@ export function ReceiptCard({
   showName?: boolean;
   highlight?: boolean;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
 
   async function download() {
@@ -24,7 +26,7 @@ export function ReceiptCard({
     try {
       await downloadReceiptPdf(r);
     } catch {
-      toast.error("PDF banla nahi. Punha try kara.");
+      toast.error(t("PDF banla nahi. Punha try kara."));
     } finally {
       setBusy(false);
     }
@@ -54,7 +56,7 @@ export function ReceiptCard({
       <div className="mt-1 flex justify-between text-sm">
         <span>Tappa {r.tappa}</span>
         <span className="text-muted-foreground">
-          Rahili Fee: <span className="font-semibold text-foreground">{rupees(r.balanceAfter)}</span>
+          {t("Rahili Fee")}: <span className="font-semibold text-foreground">{rupees(r.balanceAfter)}</span>
         </span>
       </div>
       {r.cancelled ? null : (
@@ -75,14 +77,17 @@ export function ReceiptList({
   receipts,
   phone,
   showName,
-  emptyText = "Ajun ek hi receipt nahi.",
+  emptyText,
 }: {
   receipts: Receipt[];
   phone?: string | null;
   showName?: boolean;
   emptyText?: string;
 }) {
-  if (receipts.length === 0) return <p className="py-3 text-sm text-muted-foreground">{emptyText}</p>;
+  const t = useT();
+  if (receipts.length === 0) {
+    return <p className="py-3 text-sm text-muted-foreground">{emptyText ?? t("Ajun ek hi receipt nahi.")}</p>;
+  }
   return (
     <div className="space-y-2">
       {receipts.map((r) => (

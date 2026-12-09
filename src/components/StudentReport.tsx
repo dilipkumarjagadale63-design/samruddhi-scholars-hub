@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BarChart3, CalendarCheck, Check, IndianRupee, ReceiptText, X } from "lucide-react";
+import { BarChart3, BellRing, CalendarCheck, Check, IndianRupee, ReceiptText, Sparkles, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ReceiptList } from "@/components/Receipts";
@@ -13,6 +13,7 @@ import {
   type StudentDetail,
   type Subject,
 } from "@/lib/classes";
+import { useT } from "@/lib/lang";
 import { cn } from "@/lib/utils";
 
 export function Section({
@@ -89,12 +90,13 @@ const subjectBar: Record<Subject, string> = {
 };
 
 export function FeeSection({ paidTappe, action }: { paidTappe: number[]; action?: (tappaNo: number, paid: boolean) => ReactNode }) {
+  const t = useT();
   const fee = feeSummary(paidTappe);
   return (
     <Section
       icon={<IndianRupee />}
       title="Fee"
-      aside={<span className="text-sm font-semibold text-muted-foreground">Total {rupees(fee.total)}</span>}
+      aside={<span className="text-sm font-semibold text-muted-foreground">{fee.percent}% {t("bharli")}</span>}
     >
       <div
         className="h-3 w-full overflow-hidden rounded-full bg-warning-soft"
@@ -102,20 +104,26 @@ export function FeeSection({ paidTappe, action }: { paidTappe: number[]; action?
         aria-valuenow={fee.percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Fee bharli"
+        aria-label={t("Bharli Fee")}
       >
         <div className="h-full rounded-full bg-success transition-all" style={{ width: `${fee.percent}%` }} />
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-success-soft px-3 py-2">
-          <div className="text-xs font-medium text-success">Bharli Fee (Paid)</div>
-          <div className="font-display text-xl font-bold text-success" data-testid="fee-paid">
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="rounded-xl bg-secondary px-2.5 py-2">
+          <div className="text-xs font-medium text-secondary-foreground">{t("Total Fee")}</div>
+          <div className="font-display text-lg font-bold text-primary" data-testid="fee-total">
+            {rupees(fee.total)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-success-soft px-2.5 py-2">
+          <div className="text-xs font-medium text-success">{t("Bharli Fee")}</div>
+          <div className="font-display text-lg font-bold text-success" data-testid="fee-paid">
             {rupees(fee.paid)}
           </div>
         </div>
-        <div className="rounded-xl bg-warning-soft px-3 py-2">
-          <div className="text-xs font-medium text-warning">Rahili Fee (Remaining)</div>
-          <div className="font-display text-xl font-bold text-warning" data-testid="fee-remaining">
+        <div className="rounded-xl bg-warning-soft px-2.5 py-2">
+          <div className="text-xs font-medium text-warning">{t("Rahili Fee")}</div>
+          <div className="font-display text-lg font-bold text-warning" data-testid="fee-remaining">
             {rupees(fee.remaining)}
           </div>
         </div>
@@ -144,7 +152,9 @@ export function FeeSection({ paidTappe, action }: { paidTappe: number[]; action?
 }
 
 export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?: string | null }) {
+  const t = useT();
   const pct = attendancePercent(detail.presentDays, detail.absentDays);
+  const fee = feeSummary(detail.paidTappe);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const filtered = from || to;
@@ -153,13 +163,31 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
     : detail.attendance.slice(0, 15);
   return (
     <div className="space-y-4">
-      <FeeSection paidTappe={detail.paidTappe} />
-
-      <Section icon={<ReceiptText />} title="Fee Receipts (History)">
-        <ReceiptList receipts={detail.receipts} phone={phone ?? null} emptyText="Ajun fee bharli nahi, mhanun receipt nahi." />
+      <Section icon={<Sparkles />} title={t("Overall Review")}>
+        <div className="grid grid-cols-2 gap-2" data-testid="overall-review">
+          <StatBox
+            label={t("Total Score")}
+            value={<span data-testid="total-score">{detail.totalScore} / {detail.maxScore}</span>}
+          />
+          <StatBox label="Attendance %" value={`${pct}%`} tone={pct >= 75 ? "success" : "danger"} />
+          <StatBox label={t("Bharli Fee")} value={rupees(fee.paid)} tone="success" />
+          <StatBox label={t("Rahili Fee")} value={rupees(fee.remaining)} tone={fee.remaining ? "danger" : "success"} />
+        </div>
+        {fee.remaining > 0 ? (
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-sm font-semibold text-warning" data-testid="fee-reminder">
+            <BellRing className="mt-0.5 size-4 shrink-0" />
+            {t("Fees Reminder: {amount} fee rahili ahe. Krupaya lavkar bhara.", { amount: rupees(fee.remaining) })}
+          </p>
+        ) : null}
       </Section>
 
-      <Section icon={<CalendarCheck />} title="Attendance (Hajeri)">
+      <FeeSection paidTappe={detail.paidTappe} />
+
+      <Section icon={<ReceiptText />} title={t("Fee Receipts (History)")}>
+        <ReceiptList receipts={detail.receipts} phone={phone ?? null} emptyText={t("Ajun fee bharli nahi, mhanun receipt nahi.")} />
+      </Section>
+
+      <Section icon={<CalendarCheck />} title={t("Attendance (Hajeri)")}>
         <div className="grid grid-cols-3 gap-2">
           <StatBox label="Present Days" value={detail.presentDays} tone="success" />
           <StatBox label="Absent Days" value={detail.absentDays} tone="danger" />
@@ -167,20 +195,20 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label htmlFor="att-from">Date pasun</Label>
+            <Label htmlFor="att-from">{t("Date pasun")}</Label>
             <Input id="att-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-11" />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="att-to">Date paryant</Label>
+            <Label htmlFor="att-to">{t("Date paryant")}</Label>
             <Input id="att-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-11" />
           </div>
         </div>
         <h3 className="mb-1 mt-3 text-sm font-semibold text-muted-foreground">
-          {filtered ? `Nivadlelya tarkha (${days.length} divas)` : "Last 15 Days"}
+          {filtered ? t("Nivadlelya tarkha ({n} divas)", { n: days.length }) : "Last 15 Days"}
         </h3>
         {days.length === 0 ? (
           <p className="py-3 text-sm text-muted-foreground">
-            {filtered ? "Ya tarkhanmadhe attendance nahi." : "Ajun attendance bharli nahi."}
+            {filtered ? t("Ya tarkhanmadhe attendance nahi.") : t("Ajun attendance bharli nahi.")}
           </p>
         ) : (
           <ul className="divide-y">
@@ -204,7 +232,7 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
 
       <Section icon={<BarChart3 />} title="Marks">
         {detail.marks.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">Ajun marks bharle nahit.</p>
+          <p className="py-3 text-sm text-muted-foreground">{t("Ajun marks bharle nahit.")}</p>
         ) : (
           <>
             <div className="overflow-x-auto">

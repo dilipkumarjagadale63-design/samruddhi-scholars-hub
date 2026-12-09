@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as StudentRouteImport } from './routes/student'
 import { Route as StudentLoginRouteImport } from './routes/student-login'
@@ -29,6 +30,11 @@ const AdminRoute = AdminRouteImport.update({
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin-login',
   path: '/admin-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RankingRoute = RankingRouteImport.update({
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/admin-login': typeof AdminLoginRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/admin-login': typeof AdminLoginRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
@@ -68,6 +76,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/admin-login': typeof AdminLoginRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/ranking': typeof RankingRoute
   '/student': typeof StudentRoute
   '/student-login': typeof StudentLoginRoute
@@ -75,15 +84,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/admin' | '/admin-login' | '/ranking' | '/student' | '/student-login'
+    | '/'
+    | '/admin'
+    | '/admin-login'
+    | '/forgot-password'
+    | '/ranking'
+    | '/student'
+    | '/student-login'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/admin' | '/admin-login' | '/ranking' | '/student' | '/student-login'
+    | '/'
+    | '/admin'
+    | '/admin-login'
+    | '/forgot-password'
+    | '/ranking'
+    | '/student'
+    | '/student-login'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/admin-login'
+    | '/forgot-password'
     | '/ranking'
     | '/student'
     | '/student-login'
@@ -93,6 +115,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   RankingRoute: typeof RankingRoute
   StudentRoute: typeof StudentRoute
   StudentLoginRoute: typeof StudentLoginRoute
@@ -119,6 +142,13 @@ declare module '@tanstack/react-router' {
       path: '/admin-login'
       fullPath: '/admin-login'
       preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ranking': {
@@ -149,6 +179,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AdminLoginRoute: AdminLoginRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   RankingRoute: RankingRoute,
   StudentRoute: StudentRoute,
   StudentLoginRoute: StudentLoginRoute,

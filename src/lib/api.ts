@@ -36,7 +36,8 @@ export const session = {
     try {
       const token = window.localStorage.getItem(key(role));
       if (!token) return null;
-      const at = Number(window.localStorage.getItem(activeKey(role)));
+      // Only Sir's login times out; a student stays logged in on their own phone.
+      const at = role === "admin" ? Number(window.localStorage.getItem(activeKey(role))) : 0;
       if (at && Date.now() - at > IDLE_MS) {
         session.clear(role);
         return null;
@@ -97,6 +98,24 @@ export const notice = {
       return m;
     } catch {
       return "";
+    }
+  },
+};
+
+/** Remembers the login ID / mobile number (never the password) for the next visit. */
+export const remembered = {
+  get(role: Role): string {
+    try {
+      return window.localStorage.getItem(`samruddhi_${role}_id`) ?? "";
+    } catch {
+      return "";
+    }
+  },
+  set(role: Role, id: string) {
+    try {
+      window.localStorage.setItem(`samruddhi_${role}_id`, id);
+    } catch {
+      /* storage blocked */
     }
   },
 };

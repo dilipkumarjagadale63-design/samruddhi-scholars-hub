@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoginShell } from "@/components/Brand";
-import { ApiError, notice, session, unwrap } from "@/lib/api";
+import { ApiError, notice, remembered, session, unwrap } from "@/lib/api";
+import { useT } from "@/lib/lang";
 import { adminLoginFn } from "@/lib/classes.functions";
 
 export const Route = createFileRoute("/admin-login")({
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/admin-login")({
 
 function AdminLogin() {
   const navigate = useNavigate();
+  const t = useT();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -33,7 +35,10 @@ function AdminLogin() {
 
   useEffect(() => {
     if (session.get("admin")) void navigate({ to: "/admin", replace: true });
-    else setError(notice.take());
+    else {
+      setError(notice.take());
+      setId(remembered.get("admin"));
+    }
   }, [navigate]);
 
   async function submit(e: React.FormEvent) {
@@ -44,6 +49,7 @@ function AdminLogin() {
     try {
       const { token } = await unwrap(adminLoginFn({ data: { id, password } }));
       session.set("admin", token);
+      remembered.set("admin", id.trim());
       await navigate({ to: "/admin", replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Kahi tari chukla. Punha try kara.");
@@ -53,7 +59,7 @@ function AdminLogin() {
   }
 
   return (
-    <LoginShell title="Sir / Admin Login" hint="Fakt Sir sathi. Admin ID ani Password taka.">
+    <LoginShell title="Sir / Admin Login" hint={t("Fakt Sir sathi. Admin ID ani Password taka.")}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="admin-id">Admin ID</Label>
@@ -81,7 +87,7 @@ function AdminLogin() {
             <button
               type="button"
               onClick={() => setShow((s) => !s)}
-              aria-label={show ? "Password lapva" : "Password dakhva"}
+              aria-label={show ? t("Password lapva") : t("Password dakhva")}
               className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent"
             >
               {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
@@ -90,7 +96,7 @@ function AdminLogin() {
         </div>
         {error ? (
           <p role="alert" className="rounded-lg bg-destructive-soft px-3 py-2 text-sm font-semibold text-destructive">
-            {error}
+            {t(error)}
           </p>
         ) : null}
         <Button type="submit" size="xl" className="w-full" disabled={busy}>

@@ -1,17 +1,18 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, LogOut, Phone, Trophy } from "lucide-react";
+import { CheckCircle2, Loader2, LogOut, Phone, Trophy, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TopBar } from "@/components/Brand";
 import { StudentAvatar } from "@/components/StudentAvatar";
-import { StudentReport } from "@/components/StudentReport";
-import { useIdleLogout } from "@/hooks/use-idle-logout";
+import { Section, StudentReport } from "@/components/StudentReport";
+import { VideoList } from "@/components/Videos";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { ApiError, isUnauthorized, notice, session, unwrap } from "@/lib/api";
-import { formatDate, rupees } from "@/lib/classes";
-import { logoutFn, studentDashboardFn } from "@/lib/classes.functions";
+import { formatDate, rupees, serialLabel } from "@/lib/classes";
+import { listVideosFn, logoutFn, studentDashboardFn } from "@/lib/classes.functions";
+import { useT } from "@/lib/lang";
 
 export const Route = createFileRoute("/student")({
   ssr: false,
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/student")({
 function StudentDashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const t = useT();
   const token = session.get("student") ?? "";
 
   const q = useQuery({
@@ -45,8 +47,6 @@ function StudentDashboard() {
     retry: (count, err) => !isUnauthorized(err) && count < 2,
   });
 
-  useLiveUpdates(() => void q.refetch());
-
   useEffect(() => {
     if (isUnauthorized(q.error)) {
       session.clear("student");
@@ -56,12 +56,16 @@ function StudentDashboard() {
     }
   }, [q.error, navigate, queryClient]);
 
-  useIdleLogout("student", () => {
-    session.clear("student");
-    queryClient.removeQueries({ queryKey: ["student"] });
-    void logoutFn({ data: { token } }).catch(() => undefined);
-    notice.set("Khup vel app vaparla nahi, mhanun Logout zala. Punha login kara.");
-    void navigate({ to: "/student-login", replace: true });
+  const videos = useQuery({
+    queryKey: ["student", "videos"],
+    queryFn: () => unwrap(listVideosFn({ data: { token, role: "student" } })),
+    staleTime: 60 * 60 * 1000, // video addresses stay valid for hours; live updates refetch when Sir adds one
+    enabled: !!q.data,
+  });
+
+  useLiveUpdates(() => {
+    void q.refetch();
+    void videos.refetch();
   });
 
   // "Fees Bharli" pops up the moment Sir marks a Tappa paid while this screen is open.
@@ -100,7 +104,12 @@ function StudentDashboard() {
               <StudentAvatar photo={q.data.photo} name={q.data.name} size="lg" />
               <div className="min-w-0">
                 <h1 className="truncate text-2xl font-bold leading-tight">{q.data.name}</h1>
-                <p className="text-sm font-semibold text-primary">Class {q.data.class}</p>
+                <p className="font-display text-lg font-bold leading-tight text-primary" data-testid="name-total-score">
+                  Total Score: {q.data.totalScore} / {q.data.maxScore}
+                </p>
+                <p className="text-sm font-semibold text-muted-foreground">
+                  {serialLabel(q.data.serialNo)} · Class {q.data.class}
+                </p>
                 <p className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground">
                   <Phone className="size-3.5" /> {q.data.mobile}
                 </p>
@@ -118,15 +127,18 @@ function StudentDashboard() {
                     Tappa {latest.tappa} - {rupees(latest.amount)} ({latest.mode}) · {formatDate(latest.paidOn)}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Receipt No. {latest.receiptNo} · Rahili Fee {rupees(latest.balanceAfter)}
+                    Receipt No. {latest.receiptNo} · {t("Rahili Fee")} {rupees(latest.balanceAfter)}
                   </p>
                 </div>
               </section>
             ) : null}
             <StudentReport detail={q.data} />
+            <Section icon={<VideoIcon />} title={t("Sir che Videos")}>
+              <VideoList videos={videos.data} loading={videos.isLoading} />
+            </Section>
             <Button asChild variant="soft" size="xl" className="w-full">
               <Link to="/ranking">
-                <Trophy /> Leaderboard (Ranking) paha
+                <Trophy /> {t("Leaderboard (Ranking) paha")}
               </Link>
             </Button>
             <Button variant="outline" size="xl" className="w-full" onClick={logout}>
@@ -135,9 +147,9 @@ function StudentDashboard() {
           </>
         ) : q.isError && !isUnauthorized(q.error) ? (
           <div className="rounded-2xl border bg-card p-6 text-center shadow-card">
-            <p className="text-sm text-muted-foreground">Mahiti load zali nahi. Internet check kara.</p>
+            <p className="text-sm text-muted-foreground">{t("Mahiti load zali nahi. Internet check kara.")}</p>
             <Button className="mt-3" onClick={() => q.refetch()}>
-              Punha try kara
+              {t("Punha try kara")}
             </Button>
           </div>
         ) : (

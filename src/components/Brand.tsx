@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { LangToggle } from "@/components/LangToggle";
 import logoAsset from "@/assets/samruddhi-logo.png.asset.json";
 
 export function BrandMark({ className }: { className?: string }) {
@@ -27,7 +28,10 @@ export function TopBar({ subtitle, action }: { subtitle: string; action?: ReactN
             <div className="truncate text-xs text-primary-foreground/80">{subtitle}</div>
           </div>
         </div>
-        {action}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {action}
+          <LangToggle />
+        </div>
       </div>
     </header>
   );
@@ -39,12 +43,15 @@ export function LoginShell({ title, hint, children }: { title: string; hint: str
     <main className="min-h-screen bg-background">
       <div className="bg-brand px-4 pb-16 pt-4 text-primary-foreground">
         <div className="mx-auto max-w-md">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 rounded-lg py-2 pr-3 text-sm font-medium text-primary-foreground/90 hover:text-primary-foreground"
-          >
-            <ArrowLeft className="size-4" /> Home
-          </Link>
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 rounded-lg py-2 pr-3 text-sm font-medium text-primary-foreground/90 hover:text-primary-foreground"
+            >
+              <ArrowLeft className="size-4" /> Home
+            </Link>
+            <LangToggle />
+          </div>
           <div className="mt-4 flex items-center gap-3">
             <BrandMark className="h-12 w-12" />
             <div>

@@ -25,7 +25,7 @@ export function TopThree({ test, students }: { test: LeaderboardTest; students: 
             <StudentAvatar photo={s.photo} name={s.name} />
             <div className="mt-1.5 line-clamp-2 text-sm font-bold leading-tight">{s.name}</div>
             <div className="font-display text-lg font-bold text-primary">
-              {e.marks}/{MAX_MARKS}
+              {e.marks}/{e.outOf ?? MAX_MARKS}
             </div>
           </div>
         );
@@ -55,7 +55,7 @@ export function RankList({ test, students }: { test: LeaderboardTest; students: 
             <StudentAvatar photo={s.photo} name={s.name} size="sm" />
             <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
             <span className="shrink-0 font-display text-lg font-bold text-primary">
-              {e.marks}/{MAX_MARKS}
+              {e.marks}/{e.outOf ?? MAX_MARKS}
             </span>
           </li>
         );
