@@ -1,10 +1,10 @@
 # Roadmap
-- [ ] Attendance: default Present, "WhatsApp var Pathva" queue (wa.me), new message wording
-- [ ] Settings: Sender WhatsApp / contact number, shown on Home
-- [ ] Serial No SAP-001, Total Score, Overall Review, Total Score leaderboard (single batch)
-- [ ] Fees: Total/Bharli/Rahili, reminder, receipt opens parent's WhatsApp on Mark as Paid
-- [ ] Home: Sir + Madam photos, contact, install button, intro loading screen
-- [ ] Marathi / English toggle
-- [ ] Videos by Sir, newest first
-- [ ] Forgot password OTP (Sir sends on WhatsApp in one tap), login info saved
-- [ ] Final check of everything
+- [x] Attendance default Present + "WhatsApp var Pathva" list
+- [x] Settings: Sender WhatsApp / contact number on Home
+- [x] Serial No, Total Score, Overall Review, Total Score leaderboard
+- [x] Fees Total/Bharli/Rahili, reminder, receipt opens parent's WhatsApp
+- [x] Home photos, contact, install button, intro screen
+- [x] Marathi / English toggle
+- [x] Videos, newest first
+- [x] Forgot password OTP, login info saved
+- [ ] Check the install popup and real WhatsApp sending on a phone after publishing

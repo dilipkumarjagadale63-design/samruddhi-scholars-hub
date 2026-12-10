@@ -3,6 +3,11 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  BellRing,
+  KeySquare,
+  Settings,
+  Upload,
+  Video as VideoIcon,
   CalendarCheck,
   Check,
   ClipboardList,
@@ -11,6 +16,7 @@ import {
   KeyRound,
   Loader2,
   LogOut,
+  MessageCircle as MessageCircleIcon,
   Phone,
   RotateCcw,
   Save,
@@ -31,11 +37,20 @@ import { PhotoPicker } from "@/components/PhotoPicker";
 import { StudentAvatar } from "@/components/StudentAvatar";
 import { FeeSection, Section, StatBox, StudentReport } from "@/components/StudentReport";
 import { ReceiptCard, ReceiptList } from "@/components/Receipts";
+import { VideoList } from "@/components/Videos";
+import { WhatsAppQueue, type QueueItem } from "@/components/WhatsAppQueue";
+import { receiptText } from "@/lib/receipt";
+import { tr, useLang } from "@/lib/lang";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
 import { useLiveUpdates } from "@/hooks/use-live-updates";
 import { isUnauthorized, notice, session, unwrap } from "@/lib/api";
 import {
   adminAddStudentFn,
+  adminAddVideoFn,
+  adminDeleteVideoFn,
+  adminSaveContactFn,
+  adminVideoUploadFn,
+  listVideosFn,
   adminDeleteStudentFn,
   adminGetAttendanceFn,
   adminOverviewFn,
@@ -55,8 +70,15 @@ import {
   PAYMENT_MODES,
   STUDENT_CLASS,
   SUBJECTS,
+  attendanceMessage,
   attendancePercent,
+  feeReminderMessage,
   feeSummary,
+  monthNameIST,
+  otpMessage,
+  serialLabel,
+  whatsappLink,
+  type OtpRequest,
   formatDate,
   rupees,
   todayIST,
@@ -87,14 +109,15 @@ export const Route = createFileRoute("/admin")({
   component: AdminDashboard,
 });
 
-type Tab = "students" | "add" | "attendance" | "fee" | "marks" | "records";
+type Tab = "students" | "add" | "attendance" | "fee" | "marks" | "videos" | "more";
 
 const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "students", label: "Students", icon: Users },
   { id: "attendance", label: "Hajeri", icon: CalendarCheck },
   { id: "fee", label: "Fee", icon: IndianRupee },
   { id: "marks", label: "Marks", icon: ClipboardList },
-  { id: "records", label: "Records", icon: FileText },
+  { id: "videos", label: "Videos", icon: VideoIcon },
+  { id: "more", label: "Settings", icon: Settings },
 ];
 
 const selectClass =
@@ -111,7 +134,7 @@ function useAction() {
         toast.success(okMessage);
         return data;
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Kahi tari chukla. Punha try kara.");
+        toast.error(e instanceof Error ? tr(e.message) : tr("Kahi tari chukla. Punha try kara."));
         if (isUnauthorized(e)) void queryClient.invalidateQueries({ queryKey: ["admin", "overview"] });
         return undefined;
       }
@@ -121,6 +144,7 @@ function useAction() {
 }
 
 function AdminDashboard() {
+  useLang(); // re-renders every admin screen when the language changes
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const token = session.get("admin") ?? "";
@@ -185,9 +209,9 @@ function AdminDashboard() {
         {!data ? (
           overview.isError && !isUnauthorized(overview.error) ? (
             <div className="rounded-2xl border bg-card p-6 text-center shadow-card">
-              <p className="text-sm text-muted-foreground">Mahiti load zali nahi. Internet check kara.</p>
+              <p className="text-sm text-muted-foreground">{tr("Mahiti load zali nahi. Internet check kara.")}</p>
               <Button className="mt-3" onClick={() => overview.refetch()}>
-                Punha try kara
+                {tr("Punha try kara")}
               </Button>
             </div>
           ) : (
@@ -214,6 +238,8 @@ function AdminDashboard() {
               </div>
             </section>
 
+            <OtpRequests otps={data.otps} />
+
             {tab === "students" &&
               (detailId ? (
                 <StudentDetailView token={token} studentId={detailId} onBack={() => setDetailId(null)} />
@@ -228,13 +254,19 @@ function AdminDashboard() {
             {tab === "marks" && (
               <MarksManager token={token} students={students} selectedId={selectedId} onSelect={setPickedId} />
             )}
-            {tab === "records" && <RecordsManager token={token} today={data.today} />}
+            {tab === "videos" && <VideosManager token={token} />}
+            {tab === "more" && (
+              <>
+                <SettingsManager token={token} contact={data.contact} />
+                <RecordsManager token={token} today={data.today} />
+              </>
+            )}
           </>
         )}
       </main>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t bg-card shadow-card" aria-label="Admin sections">
-        <div className="mx-auto grid max-w-2xl grid-cols-5">
+        <div className="mx-auto grid max-w-2xl grid-cols-6">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -242,11 +274,11 @@ function AdminDashboard() {
               onClick={() => go(t.id)}
               aria-current={isCurrent(t.id, tab) ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-0.5 px-1 py-2.5 text-[11px] font-semibold transition-colors",
+                "flex flex-col items-center gap-0.5 px-0.5 py-2.5 text-[10px] font-semibold transition-colors",
                 isCurrent(t.id, tab) ? "text-primary" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <span className={cn("rounded-full px-4 py-1", isCurrent(t.id, tab) && "bg-secondary")}>
+              <span className={cn("rounded-full px-3 py-1", isCurrent(t.id, tab) && "bg-secondary")}>
                 <t.icon className="size-5" />
               </span>
               {t.label}
@@ -341,7 +373,7 @@ function StudentsList({
       </div>
       {students.length === 0 ? (
         <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
-          Ajun ek hi student nahi. "Add New Student" daba.
+          {tr("Ajun ek hi student nahi. \"Add New Student\" daba.")}
         </p>
       ) : null}
       {students.map((s) => {
@@ -357,17 +389,18 @@ function StudentsList({
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-lg font-bold leading-tight">{s.name}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Class {s.class} · <Phone className="inline size-3" /> {s.mobile}
+                  <span className="font-bold text-primary">{serialLabel(s.serialNo)}</span> · Class {s.class} · <Phone className="inline size-3" /> {s.mobile}
                 </p>
+                <p className="text-sm font-semibold">Total Score: {s.totalScore} / {s.maxScore}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {!s.active ? (
                     <span className="rounded-full bg-destructive-soft px-2 py-0.5 text-xs font-semibold text-destructive">
-                      Account Band (Deactivated)
+                      {tr("Account Band (Deactivated)")}
                     </span>
                   ) : null}
                   {!s.hasPassword ? (
                     <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
-                      Password set nahi
+                      {tr("Password set nahi")}
                     </span>
                   ) : null}
                 </div>
@@ -398,7 +431,7 @@ function StudentsList({
       <Dialog open={removing !== null} onOpenChange={(open) => (!open && !busy ? setRemoving(null) : undefined)}>
         <DialogContent className="max-w-sm rounded-2xl">
           <DialogHeader>
-            <DialogTitle>Hya Vidyarthyala Kadhu Ka?</DialogTitle>
+            <DialogTitle>{tr("Hya Vidyarthyala Kadhu Ka?")}</DialogTitle>
             <DialogDescription>{removing?.name} · {removing?.mobile}</DialogDescription>
           </DialogHeader>
           {removing ? (
@@ -408,24 +441,24 @@ function StudentsList({
                   <span className="flex items-center gap-2 font-bold">
                     <UserX /> Deactivate Temporarily
                   </span>
-                  <span className="text-xs font-normal">Login band, Data safe, parat Add karta yeil.</span>
+                  <span className="text-xs font-normal">{tr("Login band, Data safe, parat Add karta yeil.")}</span>
                 </Button>
               ) : (
                 <Button className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left" variant="soft" disabled={busy} onClick={() => setActive(removing, true)}>
                   <span className="flex items-center gap-2 font-bold">
-                    <RotateCcw /> Parat Add Kara (Activate)
+                    <RotateCcw /> {tr("Parat Add Kara (Activate)")}
                   </span>
-                  <span className="text-xs font-normal">Student punha login karu shakel.</span>
+                  <span className="text-xs font-normal">{tr("Student punha login karu shakel.")}</span>
                 </Button>
               )}
               <Button className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left" variant="destructive" disabled={busy} onClick={() => removeForever(removing)}>
                 <span className="flex items-center gap-2 font-bold">
                   <Trash2 /> Delete Permanently
                 </span>
-                <span className="text-xs font-normal">Sagla Data delete hoil. Parat milnar nahi.</span>
+                <span className="text-xs font-normal">{tr("Sagla Data delete hoil. Parat milnar nahi.")}</span>
               </Button>
               <Button className="w-full" variant="ghost" disabled={busy} onClick={() => setRemoving(null)}>
-                Cancel (Nako)
+                {tr("Cancel (Nako)")}
               </Button>
             </div>
           ) : null}
@@ -449,7 +482,7 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
     e.preventDefault();
     if (password.length < MIN_PASSWORD) return void toast.error(`Password kamit kami ${MIN_PASSWORD} akshari pahije.`);
     setBusy(true);
-    const ok = await act(adminSetPasswordFn({ data: { token, studentId, password } }), "Navin Password save zala ✔");
+    const ok = await act(adminSetPasswordFn({ data: { token, studentId, password } }), tr("Navin Password save zala ✔"));
     setBusy(false);
     if (ok) setPassword("");
   }
@@ -466,7 +499,7 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
               <StudentAvatar photo={q.data.photo} name={q.data.name} size="lg" />
               <div className="min-w-0">
                 <h2 className="truncate text-2xl font-bold leading-tight">{q.data.name}</h2>
-                <p className="text-sm font-semibold text-primary">Class {q.data.class}</p>
+                <p className="text-sm font-semibold text-primary">{serialLabel(q.data.serialNo)} · Class {q.data.class}</p>
                 <p className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground">
                   <Phone className="size-3.5" /> {q.data.mobile}
                 </p>
@@ -477,7 +510,7 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
               <p className="mb-1.5 text-sm font-semibold">Change Photo</p>
               <PhotoPicker
                 onPick={async (photo) => {
-                  await act(adminUpdatePhotoFn({ data: { token, studentId, photo } }), "Photo badalla ✔");
+                  await act(adminUpdatePhotoFn({ data: { token, studentId, photo } }), tr("Photo badalla ✔"));
                 }}
               />
             </div>
@@ -505,7 +538,7 @@ function StudentDetailView({ token, studentId, onBack }: { token: string; studen
         </>
       ) : q.isError ? (
         <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
-          Student chi mahiti load zali nahi.
+          {tr("Student chi mahiti load zali nahi.")}
         </p>
       ) : (
         <div className="flex justify-center py-10 text-primary">
@@ -528,10 +561,10 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (name.trim().length < 2) return void toast.error("Student che Naav bhara.");
-    if (!/^[6-9]\d{9}$/.test(mobile)) return void toast.error("10 ankancha barobar Mobile Number bhara.");
-    if (parentMobile && !/^[6-9]\d{9}$/.test(parentMobile)) {
-      return void toast.error("Parent cha 10 ankancha barobar Mobile Number bhara.");
+    if (name.trim().length < 2) return void toast.error(tr("Student che Naav bhara."));
+    if (!/^[6-9]\d{9}$/.test(mobile)) return void toast.error(tr("10 ankancha barobar Mobile Number bhara."));
+    if (!/^[6-9]\d{9}$/.test(parentMobile)) {
+      return void toast.error(tr("Parent cha 10 ankancha barobar Mobile Number bhara."));
     }
     if (password.length < MIN_PASSWORD) return void toast.error(`Password kamit kami ${MIN_PASSWORD} akshari pahije.`);
     setBusy(true);
@@ -575,7 +608,7 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="new-parent">Parent Mobile Number</Label>
+          <Label htmlFor="new-parent">Parent Mobile Number (WhatsApp)</Label>
           <Input
             id="new-parent"
             value={parentMobile}
@@ -596,7 +629,7 @@ function AddStudent({ token, onSaved }: { token: string; onSaved: () => void }) 
             maxLength={72}
             className="h-12 text-base"
           />
-          <p className="text-xs text-muted-foreground">Ha Password student / parent la sanga. To surakshit (hashed) save hoto.</p>
+          <p className="text-xs text-muted-foreground">{tr("Ha Password student / parent la sanga. To surakshit (hashed) save hoto.")}</p>
         </div>
         <Button type="submit" size="xl" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <Save />} Save Student
@@ -612,6 +645,7 @@ function AttendanceManager({ token, students, today }: { token: string; students
   const [date, setDate] = useState(today || todayIST());
   const [changes, setChanges] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [queue, setQueue] = useState<QueueItem[] | null>(null);
 
   const q = useQuery({
     queryKey: ["admin", "attendance", date],
@@ -622,24 +656,44 @@ function AttendanceManager({ token, students, today }: { token: string; students
   if (students.length === 0) return <EmptyStudents />;
 
   const saved = q.data ?? {};
-  const valueOf = (id: string) => changes[id] ?? saved[id];
-  const records = students
-    .map((s) => ({ studentId: s.id, present: valueOf(s.id) }))
-    .filter((r): r is { studentId: string; present: boolean } => typeof r.present === "boolean");
-  const dirty = Object.keys(changes).length > 0;
+  // Everyone is Present until Sir ticks Absent.
+  const valueOf = (id: string) => changes[id] ?? saved[id] ?? true;
+  const records = students.map((s) => ({ studentId: s.id, present: valueOf(s.id) }));
+  const absent = records.filter((r) => !r.present).length;
+  const alreadySaved = students.some((s) => typeof saved[s.id] === "boolean");
+
+  /** Absent students first, then Present, one message per parent. */
+  function buildQueue(): QueueItem[] {
+    return [...students]
+      .sort((a, b) => Number(valueOf(a.id)) - Number(valueOf(b.id)))
+      .map((s) => {
+        const present = valueOf(s.id);
+        return {
+          id: s.id,
+          name: s.name,
+          mobile: s.parentMobile ?? s.mobile,
+          text: attendanceMessage(s.name, present),
+          tag: present ? "Present" : "Absent",
+          tone: present ? ("ok" as const) : ("bad" as const),
+        };
+      });
+  }
 
   async function save() {
     setBusy(true);
     const ok = await act(
       adminSaveAttendanceFn({ data: { token, date, records } }),
-      `${formatDate(date)} chi attendance save zali ✔`,
+      tr("{date} chi attendance save zali ✔", { date: formatDate(date) }),
     );
     setBusy(false);
-    if (ok) setChanges({});
+    if (ok) {
+      setQueue(buildQueue());
+      setChanges({});
+    }
   }
 
   return (
-    <Section icon={<CalendarCheck />} title="Attendance (Hajeri)">
+    <Section icon={<CalendarCheck />} title={tr("Attendance (Hajeri)")}>
       <div className="space-y-1.5">
         <Label htmlFor="att-date">Select Date</Label>
         <Input
@@ -651,25 +705,14 @@ function AttendanceManager({ token, students, today }: { token: string; students
             if (!e.target.value) return;
             setDate(e.target.value);
             setChanges({});
+            setQueue(null);
           }}
           className="h-12 text-base"
         />
       </div>
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button
-          variant="soft"
-          onClick={() => setChanges(Object.fromEntries(students.map((s) => [s.id, true])))}
-        >
-          <Check /> Sagle Present
-        </Button>
-        <Button
-          variant="soft"
-          onClick={() => setChanges(Object.fromEntries(students.map((s) => [s.id, false])))}
-        >
-          <X /> Sagle Absent
-        </Button>
-      </div>
+      <p className="mt-3 rounded-xl bg-secondary px-3 py-2 text-sm font-medium text-secondary-foreground">
+        {tr("Sagle Present ahet. Fakt je aale nahit tyanna Absent tick kara.")}
+      </p>
 
       {q.isLoading ? (
         <div className="flex justify-center py-8 text-primary">
@@ -678,45 +721,52 @@ function AttendanceManager({ token, students, today }: { token: string; students
       ) : (
         <ul className="mt-2 divide-y">
           {students.map((s) => {
-            const v = valueOf(s.id);
+            const present = valueOf(s.id);
             return (
-              <li key={s.id} className="flex items-center gap-3 py-3" data-testid="attendance-row">
-                <StudentAvatar photo={s.photo} name={s.name} size="sm" />
-                <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
-                <div className="flex shrink-0 gap-1.5">
-                  <Button
-                    size="sm"
-                    variant={v === true ? "success" : "outline"}
-                    aria-pressed={v === true}
-                    onClick={() => setChanges((c) => ({ ...c, [s.id]: true }))}
-                  >
-                    Present
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={v === false ? "destructive" : "outline"}
-                    aria-pressed={v === false}
-                    onClick={() => setChanges((c) => ({ ...c, [s.id]: false }))}
-                  >
-                    Absent
-                  </Button>
-                </div>
+              <li key={s.id} className="py-1" data-testid="attendance-row">
+                <label className="flex cursor-pointer items-center gap-3 py-2">
+                  <StudentAvatar photo={s.photo} name={s.name} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{s.name}</span>
+                    <span className={cn("text-xs font-semibold", present ? "text-success" : "text-destructive")}>
+                      {present ? "Present" : "Absent"}
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold text-destructive">Absent</span>
+                  <input
+                    type="checkbox"
+                    aria-label={`${s.name} Absent`}
+                    checked={!present}
+                    onChange={(e) => {
+                      setQueue(null);
+                      setChanges((c) => ({ ...c, [s.id]: !e.target.checked }));
+                    }}
+                    className="size-7 shrink-0 accent-[var(--color-destructive)]"
+                  />
+                </label>
               </li>
             );
           })}
         </ul>
       )}
 
-      <Button size="xl" className="mt-3 w-full" disabled={busy || records.length === 0 || q.isLoading} onClick={save}>
+      <Button size="xl" className="mt-3 w-full" disabled={busy || q.isLoading} onClick={save}>
         {busy ? <Loader2 className="animate-spin" /> : <Save />} Save Attendance
       </Button>
       <p className="mt-2 text-center text-xs text-muted-foreground">
-        {dirty
-          ? "Badal kele ahet - Save Attendance daba."
-          : records.length === 0
-            ? "Ya tarkhechi attendance ajun bharli nahi."
-            : `${records.length} / ${students.length} students chi attendance save ahe.`}
+        {students.length - absent} Present · {absent} Absent
+        {alreadySaved && !queue ? ` · ${tr("ya tarkhechi attendance adhich save ahe")}` : ""}
       </p>
+
+      {queue ? (
+        <div className="mt-3">
+          <WhatsAppQueue key={`${date}-${queue.map((i) => i.tag).join("")}`} items={queue} label={tr("WhatsApp var Pathva")} />
+        </div>
+      ) : alreadySaved ? (
+        <Button variant="soft" className="mt-3 w-full" onClick={() => setQueue(buildQueue())}>
+          <MessageCircleIcon /> {tr("WhatsApp var Pathva")}
+        </Button>
+      ) : null}
     </Section>
   );
 }
@@ -751,10 +801,16 @@ function FeeManager({
   async function setPaid(tappa: number, paid: boolean) {
     if (!student) return;
     setBusyTappa(tappa);
+    // Opened during the tap itself so the phone does not block it; the receipt is loaded into it below.
+    const win = paid ? window.open("", "_blank") : null;
     const receipt = await act(
       adminSetFeeFn({ data: { token, studentId: student.id, tappa, paid, mode } }),
       paid ? `Fees Bharli ✔ ${student.name} - Tappa ${tappa} (${mode})` : `${student.name} - Tappa ${tappa} punha Pending kela`,
     );
+    if (win) {
+      if (receipt) win.location.href = whatsappLink(phone, receiptText(receipt));
+      else win.close();
+    }
     setFresh(paid && receipt ? receipt : null);
     setBusyTappa(null);
   }
@@ -794,7 +850,8 @@ function FeeManager({
 
       {fresh && fresh.studentId === student.id ? (
         <div className="rounded-2xl border bg-card p-4 shadow-card">
-          <h2 className="mb-2 text-lg font-bold text-success">Fees Bharli ✔ Receipt tayar ahe</h2>
+          <h2 className="text-lg font-bold text-success">{tr("Fees Bharli ✔ Receipt tayar ahe")}</h2>
+          <p className="mb-2 text-sm text-muted-foreground">{tr("Receipt Palakachya WhatsApp madhe ughadli ahe - tithe fakt Send daba. Ughadli nasel tar khalil WhatsApp button daba.")}</p>
           <ReceiptCard receipt={fresh} phone={phone} highlight />
         </div>
       ) : null}
@@ -813,6 +870,8 @@ function FeeManager({
           )
         }
       />
+
+      <FeeReminders students={students} />
 
       <Section icon={<FileText />} title="Receipt History">
         {detail.data ? (
@@ -852,15 +911,15 @@ function RecordsManager({ token, today }: { token: string; today: string }) {
         <h2 className="mb-3 text-lg font-bold">Date Wise Records</h2>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <Label htmlFor="rec-from">Date pasun</Label>
+            <Label htmlFor="rec-from">{tr("Date pasun")}</Label>
             <Input id="rec-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className="h-12" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="rec-to">Date paryant</Label>
+            <Label htmlFor="rec-to">{tr("Date paryant")}</Label>
             <Input id="rec-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className="h-12" />
           </div>
         </div>
-        {!valid ? <p className="mt-2 text-sm font-semibold text-destructive">Date barobar nivda.</p> : null}
+        {!valid ? <p className="mt-2 text-sm font-semibold text-destructive">{tr("Date barobar nivda.")}</p> : null}
       </section>
 
       {q.isLoading ? (
@@ -869,7 +928,7 @@ function RecordsManager({ token, today }: { token: string; today: string }) {
         </div>
       ) : q.isError ? (
         <p className="rounded-2xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card">
-          Records load zale nahit. Punha try kara.
+          {tr("Records load zale nahit. Punha try kara.")}
         </p>
       ) : q.data ? (
         <>
@@ -878,11 +937,11 @@ function RecordsManager({ token, today }: { token: string; today: string }) {
             title="Fees (Receipts)"
             aside={<span className="text-sm font-bold text-success" data-testid="records-collected">Jama {rupees(collected)}</span>}
           >
-            <ReceiptList receipts={receipts} showName emptyText="Ya tarkhanmadhe fee bharli nahi." />
+            <ReceiptList receipts={receipts} showName emptyText={tr("Ya tarkhanmadhe fee bharli nahi.")} />
           </Section>
           <Section icon={<CalendarCheck />} title="Attendance (Hajeri)">
             {byDate.size === 0 ? (
-              <p className="py-3 text-sm text-muted-foreground">Ya tarkhanmadhe attendance bharli nahi.</p>
+              <p className="py-3 text-sm text-muted-foreground">{tr("Ya tarkhanmadhe attendance bharli nahi.")}</p>
             ) : (
               <div className="space-y-3">
                 {[...byDate].map(([date, rows]) => (
@@ -945,7 +1004,7 @@ function MarksManager({
     e.preventDefault();
     if (!student) return;
     const value = Number(marks);
-    if (!testName.trim()) return void toast.error("Test che Naav bhara.");
+    if (!testName.trim()) return void toast.error(tr("Test che Naav bhara."));
     if (marks.trim() === "" || !Number.isInteger(value) || value < 0 || value > MAX_MARKS) {
       return void toast.error(`Marks 0 te ${MAX_MARKS} madhe bhara.`);
     }
@@ -1027,13 +1086,198 @@ function MarksManager({
         </p>
       )}
       <p className="mt-2 text-xs text-muted-foreground">
-        Tip: tech Subject + Test Name punha save kela tar june marks badaltil.
+        {tr("Tip: tech Subject + Test Name punha save kela tar june marks badaltil.")}
       </p>
       <Button asChild variant="soft" className="mt-3 w-full">
         <Link to="/ranking">
-          <Trophy /> Leaderboard (Ranking) paha
+          <Trophy /> {tr("Leaderboard (Ranking) paha")}
         </Link>
       </Button>
+    </Section>
+  );
+}
+
+// ---------- Fee reminders ----------
+function FeeReminders({ students }: { students: StudentSummary[] }) {
+  const month = monthNameIST();
+  const items: QueueItem[] = students
+    .map((s) => ({ s, remaining: feeSummary(s.paidTappe).remaining }))
+    .filter((x) => x.remaining > 0)
+    .map(({ s, remaining }) => ({
+      id: s.id,
+      name: s.name,
+      mobile: s.parentMobile ?? s.mobile,
+      text: feeReminderMessage(s.name, month, remaining),
+      tag: rupees(remaining),
+      tone: "bad" as const,
+    }));
+  return (
+    <Section icon={<BellRing />} title={tr("Fees Reminder")}>
+      {items.length === 0 ? (
+        <p className="py-2 text-sm text-muted-foreground">{tr("Saglyanchi fee bharli ahe. Reminder chi garaj nahi.")}</p>
+      ) : (
+        <WhatsAppQueue items={items} label={tr("Fees Reminder Pathva")} />
+      )}
+    </Section>
+  );
+}
+
+// ---------- Forgot-password OTPs waiting for Sir ----------
+function OtpRequests({ otps }: { otps: OtpRequest[] }) {
+  if (otps.length === 0) return null;
+  const items: QueueItem[] = otps.map((o) => ({
+    id: o.id,
+    name: o.studentName,
+    mobile: o.toMobile,
+    text: otpMessage(o.studentName, o.code),
+    tag: `OTP ${o.code}`,
+  }));
+  return (
+    <Section icon={<KeySquare />} title={tr("Password OTP magitla ahe")}>
+      <WhatsAppQueue items={items} label={tr("OTP WhatsApp var Pathva")} />
+    </Section>
+  );
+}
+
+// ---------- Videos ----------
+const MAX_VIDEO_MB = 50;
+
+function VideosManager({ token }: { token: string }) {
+  const act = useAction();
+  const [title, setTitle] = useState("");
+  const [link, setLink] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const q = useQuery({
+    queryKey: ["admin", "videos"],
+    queryFn: () => unwrap(listVideosFn({ data: { token, role: "admin" } })),
+  });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return void toast.error(tr("Video che Naav bhara."));
+    if (!file && !link.trim()) return void toast.error(tr("Video nivda kinva Link taka."));
+    if (file && file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      return void toast.error(tr("Video {n} MB peksha motha ahe. Lahan video nivda kinva YouTube Link taka.", { n: MAX_VIDEO_MB }));
+    }
+    setBusy(true);
+    try {
+      let path: string | null = null;
+      if (file) {
+        const slot = await unwrap(adminVideoUploadFn({ data: { token, fileName: file.name } }));
+        const { supabase } = await import("@/integrations/supabase/client");
+        const up = await supabase.storage.from("videos").uploadToSignedUrl(slot.path, slot.uploadToken, file, {
+          contentType: file.type || "video/mp4",
+        });
+        if (up.error) throw new Error(tr("Video upload zala nahi. Punha try kara."));
+        path = slot.path;
+      }
+      const ok = await act(
+        adminAddVideoFn({ data: { token, title, path, url: path ? null : link.trim() } }),
+        tr("Video add zala ✔"),
+      );
+      if (ok) {
+        setTitle("");
+        setLink("");
+        setFile(null);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : tr("Kahi tari chukla. Punha try kara."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Section icon={<Upload />} title={tr("Navin Video taka")}>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div className="space-y-1.5">
+            <Label htmlFor="video-title">{tr("Video che Naav")}</Label>
+            <Input id="video-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="e.g. Maths - Algebra Lecture 1" className="h-12 text-base" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="video-file">{tr("Mobile madhun Video nivda ({n} MB paryant)", { n: MAX_VIDEO_MB })}</Label>
+            <Input
+              key={file ? "picked" : "empty"}
+              id="video-file"
+              type="file"
+              accept="video/*"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="h-12 pt-2.5"
+            />
+            {file ? <p className="text-xs text-muted-foreground">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p> : null}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="video-link">{tr("Kinva YouTube / Video Link taka")}</Label>
+            <Input id="video-link" value={link} onChange={(e) => setLink(e.target.value)} disabled={!!file} placeholder="https://youtu.be/..." inputMode="url" className="h-12 text-base" />
+          </div>
+          <Button type="submit" size="xl" className="w-full" disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <Upload />} {busy ? tr("Upload hot ahe...") : tr("Video Save kara")}
+          </Button>
+        </form>
+      </Section>
+      <Section icon={<VideoIcon />} title={tr("Sagle Videos (navin adhi)")}>
+        <VideoList
+          videos={q.data}
+          loading={q.isLoading}
+          action={(v) => (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0 border-destructive/50 text-destructive"
+              onClick={() => {
+                if (window.confirm(tr("Ha Video delete karaycha ka?"))) {
+                  void act(adminDeleteVideoFn({ data: { token, videoId: v.id } }), tr("Video delete zala"));
+                }
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+        />
+      </Section>
+    </div>
+  );
+}
+
+// ---------- Settings ----------
+function SettingsManager({ token, contact }: { token: string; contact: string }) {
+  const act = useAction();
+  const queryClient = useQueryClient();
+  const [number, setNumber] = useState(contact);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^[6-9]\d{9}$/.test(number)) return void toast.error(tr("10 ankancha barobar Mobile Number bhara."));
+    setBusy(true);
+    await act(adminSaveContactFn({ data: { token, number } }), tr("Number save zala ✔"));
+    await queryClient.invalidateQueries({ queryKey: ["site-info"] });
+    setBusy(false);
+  }
+
+  return (
+    <Section icon={<Settings />} title="Settings">
+      <form onSubmit={submit} className="space-y-1.5" noValidate>
+        <Label htmlFor="sender-number">{tr("Sender WhatsApp Number (Sir cha Business Number)")}</Label>
+        <div className="flex gap-2">
+          <Input
+            id="sender-number"
+            value={number}
+            onChange={(e) => setNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            inputMode="numeric"
+            placeholder="10 digit number"
+            className="h-12 text-base"
+          />
+          <Button type="submit" className="h-12 shrink-0" disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <Save />} Save
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {tr("Ha number Home page var Contact & Support mhanun disto. Sagle message hya mobile varchya WhatsApp madhun jatat - mhanun hyach number cha WhatsApp ya mobile var chalu theva.")}
+        </p>
+      </form>
     </Section>
   );
 }

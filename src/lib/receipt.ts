@@ -1,4 +1,4 @@
-import { RECEIPT_TITLE, TAPPE, formatDate, type Receipt } from "@/lib/classes";
+import { RECEIPT_TITLE, TAPPE, formatDate, whatsappLink, type Receipt } from "@/lib/classes";
 
 const rs = (n: number) => `Rs. ${n.toLocaleString("en-IN")}`;
 const tappaLabel = (r: Receipt) => {
@@ -61,14 +61,17 @@ export async function downloadReceiptPdf(r: Receipt) {
   doc.save(`Samruddhi-Receipt-${r.receiptNo}.pdf`);
 }
 
-/** Opens WhatsApp with the receipt text; with a phone number it opens that chat directly. */
-export function shareReceiptOnWhatsApp(r: Receipt, phone?: string | null) {
-  const text = [
+/** The receipt as a WhatsApp message. */
+export function receiptText(r: Receipt) {
+  return [
     `*${RECEIPT_TITLE}*`,
     "Fees Receipt",
     ...receiptLines(r).map(([label, value]) => `${label}: ${value}`),
     "Fees Bharli. Dhanyavad!",
   ].join("\n");
-  const to = phone && /^\d{10}$/.test(phone) ? `91${phone}` : "";
-  window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+}
+
+/** Opens WhatsApp with the receipt text; with a phone number it opens that chat directly. */
+export function shareReceiptOnWhatsApp(r: Receipt, phone?: string | null) {
+  window.open(whatsappLink(phone, receiptText(r)), "_blank", "noopener,noreferrer");
 }

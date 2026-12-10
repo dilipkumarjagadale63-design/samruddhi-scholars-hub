@@ -74,3 +74,45 @@ describe("login and receipt rules", () => {
     expect([...PAYMENT_MODES]).toEqual(["Cash", "UPI"]);
   });
 });
+
+import { OTP_MINUTES, attendanceMessage, serialLabel, totalScore, whatsappLink } from "@/lib/classes";
+import { EN } from "@/lib/i18n";
+import { translate } from "@/lib/lang";
+
+describe("WhatsApp messages", () => {
+  it("absent and present messages use Sir's wording", () => {
+    expect(attendanceMessage("Rahul", false)).toBe("Aaj Rahul Tuition la Absent aahe.");
+    expect(attendanceMessage("Rahul", true)).toBe("Aaj Rahul Tuition la Present aahe.");
+  });
+
+  it("wa.me link goes to the parent's Indian number with the message", () => {
+    expect(whatsappLink("9876543210", "Aaj Rahul Tuition la Absent aahe.")).toBe(
+      "https://wa.me/919876543210?text=Aaj%20Rahul%20Tuition%20la%20Absent%20aahe.",
+    );
+  });
+});
+
+describe("serial number and total score", () => {
+  it("serial numbers look like SAP-001, SAP-002", () => {
+    expect(serialLabel(1)).toBe("SAP-001");
+    expect(serialLabel(2)).toBe("SAP-002");
+    expect(serialLabel(125)).toBe("SAP-125");
+  });
+
+  it("total score adds every test, each out of 20", () => {
+    expect(totalScore([18, 15, 17])).toEqual({ score: 50, max: 60 });
+    expect(totalScore([])).toEqual({ score: 0, max: 0 });
+  });
+});
+
+describe("OTP and language", () => {
+  it("OTP works for 10 minutes", () => {
+    expect(OTP_MINUTES).toBe(10);
+  });
+
+  it("English mode translates, Marathi mode keeps the wording", () => {
+    expect(translate("en", "Rahili Fee")).toBe(EN["Rahili Fee"]);
+    expect(translate("mr", "Rahili Fee")).toBe("Rahili Fee");
+    expect(translate("en", "Kamit kami {n} akshare", { n: 6 })).toBe("At least 6 characters");
+  });
+});

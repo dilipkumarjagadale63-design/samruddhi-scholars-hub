@@ -51,3 +51,8 @@ export function useT(): T {
   const lang = useLang();
   return useCallback((text, vars) => translate(lang, text, vars), [lang]);
 }
+
+/** Non-hook translate for screens whose top component already calls useLang(). */
+export function tr(text: string, vars?: Vars) {
+  return translate(typeof window === "undefined" ? "mr" : read(), text, vars);
+}
