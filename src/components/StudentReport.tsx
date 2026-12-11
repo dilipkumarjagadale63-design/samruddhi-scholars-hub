@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ReceiptList } from "@/components/Receipts";
 import {
-  MAX_MARKS,
   TAPPE,
   attendancePercent,
   feeSummary,
@@ -241,7 +240,7 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
                   <tr className="border-b text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="py-2 pr-2 font-semibold">Subject</th>
                     <th className="py-2 pr-2 font-semibold">Test</th>
-                    <th className="py-2 text-right font-semibold">Marks / {MAX_MARKS}</th>
+                    <th className="py-2 text-right font-semibold">Marks</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -250,7 +249,7 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
                       <td className="py-2 pr-2 font-medium">{m.subject}</td>
                       <td className="py-2 pr-2 text-muted-foreground">{m.testName}</td>
                       <td className="py-2 text-right font-display text-base font-bold text-primary">
-                        {m.marks} / {MAX_MARKS}
+                        {m.marks} / {m.outOf}
                       </td>
                     </tr>
                   ))}
@@ -266,7 +265,7 @@ export function StudentReport({ detail, phone }: { detail: StudentDetail; phone?
                       <span className="text-xs font-bold text-foreground">{m.marks}</span>
                       <div
                         className={cn("w-full max-w-12 rounded-t-md", subjectBar[m.subject])}
-                        style={{ height: `${Math.max((m.marks / MAX_MARKS) * 100, 2)}%` }}
+                        style={{ height: `${Math.max((m.marks / m.outOf) * 100, 2)}%` }}
                       />
                     </div>
                     <div className="mt-1 w-full truncate text-center text-xs font-semibold">{m.subject}</div>

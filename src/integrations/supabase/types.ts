@@ -226,6 +226,7 @@ export type Database = {
           created_at: string
           id: string
           marks: number
+          out_of: number
           student_id: string
           subject: string
           test_name: string
@@ -235,6 +236,7 @@ export type Database = {
           created_at?: string
           id?: string
           marks: number
+          out_of?: number
           student_id: string
           subject: string
           test_name: string
@@ -243,6 +245,7 @@ export type Database = {
           created_at?: string
           id?: string
           marks?: number
+          out_of?: number
           student_id?: string
           subject?: string
           test_name?: string

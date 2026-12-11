@@ -12,7 +12,9 @@ export const TOTAL_FEE = TAPPE.reduce((sum, t) => sum + t.amount, 0);
 
 export const SUBJECTS = ["Maths", "Science", "English"] as const;
 export type Subject = (typeof SUBJECTS)[number];
+/** Default "out of" for a test; Sir can type another one per test, up to MAX_OUT_OF. */
 export const MAX_MARKS = 20;
+export const MAX_OUT_OF = 100;
 export const STUDENT_CLASS = "10th";
 export function feeSummary(paidTappe: readonly number[]) {
   const paid = TAPPE.filter((t) => paidTappe.includes(t.no)).reduce((s, t) => s + t.amount, 0);
@@ -76,8 +78,30 @@ export function serialLabel(n: number) {
 }
 
 /** Total Score = all test marks added up; `max` is what those tests were out of. */
-export function totalScore(marks: readonly number[]) {
-  return { score: marks.reduce((s, m) => s + m, 0), max: marks.length * MAX_MARKS };
+export function totalScore(rows: readonly { marks: number; outOf: number }[]) {
+  return { score: rows.reduce((s, m) => s + m.marks, 0), max: rows.reduce((s, m) => s + m.outOf, 0) };
+}
+
+/** Date as it is said on a call, e.g. "11 December 2026". */
+export function spokenDate(date: string) {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
+/** Words Sir says on the attendance call to the parent. */
+export function attendanceCallText(name: string, date: string, present: boolean) {
+  return `Namaskar, Samruddhi Classes madhun bolat ahe, aaj ${spokenDate(date)} divshi ${name} ${present ? "alela ahe" : "alela nahi"}, Dhanyavad`;
+}
+
+/** Words Sir says on the marks call to the parent. */
+export function marksCallText(name: string, subject: string, marks: number, outOf: number) {
+  return `Namaskar, Samruddhi Classes madhun bolat ahe, ${name} la ${subject} madhe ${outOf} paiki ${marks} midale ahet, Dhanyavad`;
+}
+
+/** tel: link that opens the phone dialer (Sir's own SIM) for this Indian mobile number. */
+export function callLink(mobile: string | null | undefined) {
+  return mobile && /^[6-9]\d{9}$/.test(mobile) ? `tel:+91${mobile}` : "tel:";
 }
 
 /** wa.me link that opens a chat with this Indian mobile number and the text typed in. */
@@ -133,7 +157,7 @@ export type StudentSummary = {
   absentDays: number;
 };
 
-export type MarkRow = { id: string; subject: Subject; testName: string; marks: number };
+export type MarkRow = { id: string; subject: Subject; testName: string; marks: number; outOf: number };
 
 export type Receipt = {
   id: string;

@@ -131,4 +131,16 @@ export const EN: Record<string, string> = {
   "ya tarkhechi attendance adhich save ahe": "attendance for this date is already saved",
   "{date} chi attendance save zali ✔": "Attendance for {date} saved ✔",
   "Khup vel app vaparla nahi, mhanun Logout zala. Punha login kara.": "Logged out because the app was not used for a long time. Please log in again.",
+  "Last Call": "Last Call",
+  Call: "Call",
+  Uchalla: "Picked up",
+  "Uchalla nahi": "Not picked up",
+  "Last Call Kara": "Make Last Call",
+  "Call Kara": "Call",
+  "Call tumchya SIM varun jail. Var lihilele shabd bola. Madhe dusra call aala tar yadi ithech thambte - parat yeun pudhe chalu kara.":
+    "The call goes from your SIM. Say the words written above. If another call comes in, the list waits here - come back and continue.",
+  "Sagle Call zale ✔": "All calls done ✔",
+  "Shevti punha": "Again at the end",
+  "Midalele Marks": "Marks Obtained",
+  "Kiti Paiki": "Out Of",
 };

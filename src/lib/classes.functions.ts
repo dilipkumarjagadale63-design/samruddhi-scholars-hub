@@ -76,6 +76,7 @@ export const adminSaveMarksFn = createServerFn({ method: "POST" })
       subject: z.string().max(20),
       testName: z.string().max(100),
       marks: z.number(),
+      outOf: z.number(),
     }),
   )
   .handler(async ({ data }) => (await server()).adminSaveMarks(data));

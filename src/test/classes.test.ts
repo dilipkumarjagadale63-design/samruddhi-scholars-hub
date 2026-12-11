@@ -100,7 +100,13 @@ describe("serial number and total score", () => {
   });
 
   it("total score adds every test, each out of 20", () => {
-    expect(totalScore([18, 15, 17])).toEqual({ score: 50, max: 60 });
+    expect(
+      totalScore([
+        { marks: 18, outOf: 20 },
+        { marks: 15, outOf: 20 },
+        { marks: 17, outOf: 20 },
+      ]),
+    ).toEqual({ score: 50, max: 60 });
     expect(totalScore([])).toEqual({ score: 0, max: 0 });
   });
 });
@@ -114,5 +120,32 @@ describe("OTP and language", () => {
     expect(translate("en", "Rahili Fee")).toBe(EN["Rahili Fee"]);
     expect(translate("mr", "Rahili Fee")).toBe("Rahili Fee");
     expect(translate("en", "Kamit kami {n} akshare", { n: 6 })).toBe("At least 6 characters");
+  });
+});
+
+import { attendanceCallText, callLink, marksCallText } from "@/lib/classes";
+
+describe("calls to parents", () => {
+  it("attendance call uses Sir's wording with date and name", () => {
+    expect(attendanceCallText("Rahul", "2026-12-11", false)).toBe(
+      "Namaskar, Samruddhi Classes madhun bolat ahe, aaj 11 December 2026 divshi Rahul alela nahi, Dhanyavad",
+    );
+    expect(attendanceCallText("Rahul", "2026-12-11", true)).toBe(
+      "Namaskar, Samruddhi Classes madhun bolat ahe, aaj 11 December 2026 divshi Rahul alela ahe, Dhanyavad",
+    );
+  });
+
+  it("marks call says out-of first, then marks", () => {
+    expect(marksCallText("Rahul", "Maths", 18, 25)).toBe(
+      "Namaskar, Samruddhi Classes madhun bolat ahe, Rahul la Maths madhe 25 paiki 18 midale ahet, Dhanyavad",
+    );
+  });
+
+  it("call opens the phone dialer for the parent's number", () => {
+    expect(callLink("9876543210")).toBe("tel:+919876543210");
+  });
+
+  it("total score adds each test's own out-of", () => {
+    expect(totalScore([{ marks: 18, outOf: 25 }, { marks: 40, outOf: 50 }])).toEqual({ score: 58, max: 75 });
   });
 });

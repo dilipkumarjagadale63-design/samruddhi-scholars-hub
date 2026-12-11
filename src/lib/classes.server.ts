@@ -4,7 +4,7 @@ import {
   DEACTIVATED_MESSAGE,
   LOCK_MINUTES,
   MAX_LOGIN_FAILS,
-  MAX_MARKS,
+  MAX_OUT_OF,
   MIN_PASSWORD,
   OTP_MAX_TRIES,
   OTP_MINUTES,
@@ -212,7 +212,7 @@ async function loadSummaries(onlyId?: string): Promise<StudentSummary[]> {
     .order("serial_no");
   let fq = db.from("fee_receipts").select("student_id, tappa").is("cancelled_at", null);
   let aq = db.from("attendance_stats").select("student_id, present_days, absent_days");
-  let mq = db.from("marks").select("student_id, marks").limit(10000);
+  let mq = db.from("marks").select("student_id, marks, out_of").limit(10000);
   if (onlyId) {
     mq = mq.eq("student_id", onlyId);
     sq = sq.eq("id", onlyId);
@@ -226,7 +226,7 @@ async function loadSummaries(onlyId?: string): Promise<StudentSummary[]> {
   const stats = list(a);
   return students.map((st) => {
     const stat = stats.find((x) => x.student_id === st.id);
-    const total = totalScore(marks.filter((x) => x.student_id === st.id).map((x) => x.marks));
+    const total = totalScore(marks.filter((x) => x.student_id === st.id).map((x) => ({ marks: x.marks, outOf: x.out_of })));
     return {
       id: st.id,
       serialNo: st.serial_no,
@@ -261,7 +261,7 @@ async function loadDetail(id: string): Promise<StudentDetail> {
       .limit(400),
     db
       .from("marks")
-      .select("id, subject, test_name, marks")
+      .select("id, subject, test_name, marks, out_of")
       .eq("student_id", id)
       .order("created_at")
       .limit(300),
@@ -278,6 +278,7 @@ async function loadDetail(id: string): Promise<StudentDetail> {
         subject: m.subject as Subject,
         testName: m.test_name,
         marks: m.marks,
+        outOf: m.out_of,
       }),
     ),
     receipts: list(rc).map(toReceipt),
@@ -398,12 +399,12 @@ export function leaderboard(input: { top?: number | undefined }) {
       db.from("students").select("id, name, photo, class").eq("active", true).is("deleted_at", null),
       db
         .from("marks")
-        .select("student_id, subject, test_name, marks, created_at")
+        .select("student_id, subject, test_name, marks, out_of, created_at")
         .order("created_at", { ascending: false })
         .limit(5000),
     ]);
     const students = new Map(list(st).map((s) => [s.id, { name: s.name, photo: s.photo, batch: s.class }]));
-    const groups = new Map<string, { batch: string; subject: Subject; testName: string; rows: { studentId: string; marks: number }[] }>();
+    const groups = new Map<string, { batch: string; subject: Subject; testName: string; rows: { studentId: string; marks: number; outOf: number }[] }>();
     for (const m of list(mk)) {
       const owner = students.get(m.student_id);
       if (!owner) continue;
@@ -413,12 +414,12 @@ export function leaderboard(input: { top?: number | undefined }) {
         g = { batch: owner.batch, subject: m.subject as Subject, testName: m.test_name, rows: [] };
         groups.set(key, g);
       }
-      g.rows.push({ studentId: m.student_id, marks: m.marks });
+      g.rows.push({ studentId: m.student_id, marks: m.marks, outOf: m.out_of });
     }
-    const totals = new Map<string, number[]>();
+    const totals = new Map<string, { marks: number; outOf: number }[]>();
     for (const m of list(mk)) {
       if (!students.has(m.student_id)) continue;
-      totals.set(m.student_id, [...(totals.get(m.student_id) ?? []), m.marks]);
+      totals.set(m.student_id, [...(totals.get(m.student_id) ?? []), { marks: m.marks, outOf: m.out_of }]);
     }
     let overall = rankEntries(
       [...totals].map(([studentId, all]) => {
@@ -704,6 +705,7 @@ export function adminSaveMarks(input: {
   subject: string;
   testName: string;
   marks: number;
+  outOf: number;
 }) {
   return run(async () => {
     await requireSession(input.token, "admin");
@@ -712,8 +714,11 @@ export function adminSaveMarks(input: {
       throw new UserError("Subject nivda.");
     }
     if (testName.length < 1 || testName.length > 40) throw new UserError("Test che Naav bhara.");
-    if (!Number.isInteger(input.marks) || input.marks < 0 || input.marks > MAX_MARKS) {
-      throw new UserError(`Marks 0 te ${MAX_MARKS} madhe bhara.`);
+    if (!Number.isInteger(input.outOf) || input.outOf < 1 || input.outOf > MAX_OUT_OF) {
+      throw new UserError(`Kiti Paiki 1 te ${MAX_OUT_OF} madhe bhara.`);
+    }
+    if (!Number.isInteger(input.marks) || input.marks < 0 || input.marks > input.outOf) {
+      throw new UserError(`Marks 0 te ${input.outOf} madhe bhara.`);
     }
     await assertStudentExists(input.studentId);
     must(
@@ -723,6 +728,7 @@ export function adminSaveMarks(input: {
           subject: input.subject,
           test_name: testName,
           marks: input.marks,
+          out_of: input.outOf,
         },
         { onConflict: "student_id,subject,test_name" },
       ),

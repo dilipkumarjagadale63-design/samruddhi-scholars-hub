@@ -39,6 +39,7 @@ import { FeeSection, Section, StatBox, StudentReport } from "@/components/Studen
 import { ReceiptCard, ReceiptList } from "@/components/Receipts";
 import { VideoList } from "@/components/Videos";
 import { WhatsAppQueue, type QueueItem } from "@/components/WhatsAppQueue";
+import { CallQueue, type CallItem } from "@/components/CallQueue";
 import { receiptText } from "@/lib/receipt";
 import { tr, useLang } from "@/lib/lang";
 import { useIdleLogout } from "@/hooks/use-idle-logout";
@@ -66,6 +67,9 @@ import {
 } from "@/lib/classes.functions";
 import {
   MAX_MARKS,
+  MAX_OUT_OF,
+  attendanceCallText,
+  marksCallText,
   MIN_PASSWORD,
   PAYMENT_MODES,
   STUDENT_CLASS,
@@ -759,7 +763,11 @@ function AttendanceManager({ token, students, today }: { token: string; students
       </p>
 
       {queue ? (
-        <div className="mt-3">
+        <div className="mt-3 space-y-3">
+          <CallQueue
+            key={`call-${date}-${queue.map((i) => i.tag).join("")}`}
+            items={queue.map((i) => ({ ...i, text: attendanceCallText(i.name, date, i.tone === "ok") }))}
+          />
           <WhatsAppQueue key={`${date}-${queue.map((i) => i.tag).join("")}`} items={queue} label={tr("WhatsApp var Pathva")} />
         </div>
       ) : alreadySaved ? (
@@ -989,6 +997,8 @@ function MarksManager({
   const [subject, setSubject] = useState<Subject>("Maths");
   const [testName, setTestName] = useState("");
   const [marks, setMarks] = useState("");
+  const [outOf, setOutOf] = useState(String(MAX_MARKS));
+  const [calls, setCalls] = useState<CallItem[]>([]);
   const [busy, setBusy] = useState(false);
   const student = students.find((s) => s.id === selectedId);
 
@@ -1005,16 +1015,31 @@ function MarksManager({
     if (!student) return;
     const value = Number(marks);
     if (!testName.trim()) return void toast.error(tr("Test che Naav bhara."));
-    if (marks.trim() === "" || !Number.isInteger(value) || value < 0 || value > MAX_MARKS) {
-      return void toast.error(`Marks 0 te ${MAX_MARKS} madhe bhara.`);
+    const max = Number(outOf);
+    if (outOf.trim() === "" || !Number.isInteger(max) || max < 1 || max > MAX_OUT_OF) {
+      return void toast.error(`Kiti Paiki 1 te ${MAX_OUT_OF} madhe bhara.`);
+    }
+    if (marks.trim() === "" || !Number.isInteger(value) || value < 0 || value > max) {
+      return void toast.error(`Marks 0 te ${max} madhe bhara.`);
     }
     setBusy(true);
     const ok = await act(
-      adminSaveMarksFn({ data: { token, studentId: student.id, subject, testName, marks: value } }),
-      `${student.name} - ${subject} ${value}/${MAX_MARKS} save zale ✔`,
+      adminSaveMarksFn({ data: { token, studentId: student.id, subject, testName, marks: value, outOf: max } }),
+      `${student.name} - ${subject} ${value}/${max} save zale ✔`,
     );
     setBusy(false);
-    if (ok) setMarks("");
+    if (ok) {
+      setMarks("");
+      const id = `${student.id}|${subject}|${testName.trim()}|${value}|${max}`;
+      const item: CallItem = {
+        id,
+        name: student.name,
+        mobile: student.parentMobile ?? student.mobile,
+        text: marksCallText(student.name, subject, value, max),
+        tag: `${subject} ${value}/${max}`,
+      };
+      setCalls((c) => [...c.filter((x) => !x.id.startsWith(`${student.id}|${subject}|${testName.trim()}|`)), item]);
+    }
   }
 
   return (
@@ -1036,8 +1061,8 @@ function MarksManager({
             ))}
           </select>
         </div>
-        <div className="grid grid-cols-5 gap-2">
-          <div className="col-span-3 space-y-1.5">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="col-span-2 space-y-1.5">
             <Label htmlFor="marks-test">Test Name</Label>
             <Input
               id="marks-test"
@@ -1048,14 +1073,25 @@ function MarksManager({
               className="h-12 text-base"
             />
           </div>
-          <div className="col-span-2 space-y-1.5">
-            <Label htmlFor="marks-value">Marks / {MAX_MARKS}</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="marks-value">{tr("Midalele Marks")}</Label>
             <Input
               id="marks-value"
               value={marks}
-              onChange={(e) => setMarks(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              onChange={(e) => setMarks(e.target.value.replace(/\D/g, "").slice(0, 3))}
               inputMode="numeric"
-              placeholder="0-20"
+              placeholder="18"
+              className="h-12 text-base"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="marks-outof">{tr("Kiti Paiki")}</Label>
+            <Input
+              id="marks-outof"
+              value={outOf}
+              onChange={(e) => setOutOf(e.target.value.replace(/\D/g, "").slice(0, 3))}
+              inputMode="numeric"
+              placeholder="20"
               className="h-12 text-base"
             />
           </div>
@@ -1064,6 +1100,12 @@ function MarksManager({
           {busy ? <Loader2 className="animate-spin" /> : <Save />} Save Marks
         </Button>
       </form>
+
+      {calls.length > 0 ? (
+        <div className="mt-3">
+          <CallQueue items={calls} />
+        </div>
+      ) : null}
 
       <h3 className="mb-1 mt-5 text-sm font-semibold text-muted-foreground">{student.name} che marks</h3>
       {detail.data && detail.data.marks.length > 0 ? (
@@ -1075,7 +1117,7 @@ function MarksManager({
                 <span className="text-muted-foreground">· {m.testName}</span>
               </span>
               <span className="font-display font-bold text-primary">
-                {m.marks} / {MAX_MARKS}
+                {m.marks} / {m.outOf}
               </span>
             </li>
           ))}

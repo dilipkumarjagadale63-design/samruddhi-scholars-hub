@@ -8,3 +8,4 @@
 - [x] Videos, newest first
 - [x] Forgot password OTP, login info saved
 - [ ] Check the install popup and real WhatsApp sending on a phone after publishing
+- [x] Call list after attendance and marks, marks with Kiti Paiki, logo in link preview

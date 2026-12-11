@@ -30,6 +30,8 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: "https://samruddhi-scholars-hub.lovable.app/icon-512.png" },
+      { name: "twitter:image", content: "https://samruddhi-scholars-hub.lovable.app/icon-512.png" },
     ],
   }),
   component: Home,

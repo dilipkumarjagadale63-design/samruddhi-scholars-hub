@@ -42,3 +42,4 @@ use the editor.
 - App text is written in Roman-script Marathi and used as the translation key; English lives in `src/lib/i18n.ts`, read through `useT()` (or `tr()` under a component that calls `useLang()`). Why: one toggle must switch the whole app.
 - Videos are files in the private `videos` bucket, uploaded with a server-issued signed upload URL and played through signed URLs, or plain https links. Why: only logged-in users may watch, and the browser never gets storage rights.
 - Installability is manifest-only (no service worker). Why: a service worker would serve stale pages in preview and is not needed for the install prompt.
+- Parent calls are `tel:` links opened from Sir's phone (`CallQueue`); no telephony API or TTS-in-call. Why: a browser cannot dial, speak into a call or see call state, and the owner wants only Sir's own number.
