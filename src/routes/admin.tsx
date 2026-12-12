@@ -693,7 +693,7 @@ function AttendanceManager({ token, students, today }: { token: string; students
     if (ok) {
       setQueue(buildQueue());
       setChanges({});
-    }
+    }speakAttendance(`${date} chi attendance save zali`);
   }
 
   return (
