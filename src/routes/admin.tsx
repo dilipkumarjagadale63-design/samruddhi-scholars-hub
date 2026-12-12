@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
+import { speakAttendance, speakMarks } from "../lib/voice-msg";
+import { ArrowLeft,
   BellRing,
   KeySquare,
   Settings,
