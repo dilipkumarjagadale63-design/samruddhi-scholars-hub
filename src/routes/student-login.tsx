@@ -103,10 +103,16 @@ function StudentLogin() {
         <Button type="submit" size="xl" className="w-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <LogIn />} Login
         </Button>
-        <p className="text-center text-xs text-muted-foreground">{t("Login mahiti ya mobile var save rahil - punha punha login karayla nako.")}</p>
-        <Button asChild variant="ghost" className="w-full text-primary">
-          <Link to="/forgot-password">{t("Password visarla? OTP ne navin Password banva")}</Link>
-        </Button>
+        <p className="text-center text-xs">
+  <Button asChild variant="ghost">
+    <Link to="/forgot-password">{t("Forgot Password?")}</Link>
+  </Button>
+</p>
+<p className="text-center text-xs">
+  <Button asChild variant="ghost">
+    <Link to="/signup">New User? Sign Up Kara</Link>
+  </Button>
+</p>
       </form>
     </LoginShell>
   );
