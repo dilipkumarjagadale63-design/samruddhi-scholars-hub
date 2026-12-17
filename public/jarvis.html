@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS - Sir's Agent</title>
+<style>
+body{background:#000;color:#00e5ff;text-align:center;font-family:sans-serif;padding:20px}
+#circle{width:140px;height:140px;border:3px solid #00e5ff;border-radius:50%;margin:20px auto;display:flex;align-items:center;justify-content:center;font-size:50px;box-shadow:0 0 30px #00e5ff}
+button{background:#00e5ff;color:#000;border:none;padding:15px 30px;font-size:18px;border-radius:30px;font-weight:bold;margin:5px}
+#text{margin-top:20px;font-size:18px;color:#fff}
+</style>
+</head>
+<body>
+<h1>J.A.R.V.I.S</h1>
+<p>Sir's Agent - App chya Admin Login sobat</p>
+<div id="circle">🤖</div>
+<p id="text">Sir, mi tayar aahe...</p>
+<br>
+<button onclick="startJarvis()">🎤 JARVIS LA BOL</button>
+<br><br>
+<button onclick="speak('Ho Sir, mi Jarvis, fakt tumcha agent')">🔊 JARVIS BOL</button>
+<script>
+function speak(msg){
+  document.getElementById('text').innerText = "JARVIS: " + msg;
+  var s = new SpeechSynthesisUtterance(msg);
+  s.lang = 'hi-IN';
+  window.speechSynthesis.speak(s);
+}
+function startJarvis(){
+  var rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  rec.lang = 'hi-IN';
+  rec.start();
+  document.getElementById('text').innerText = "Aiktoy Sir...";
+  rec.onresult = function(e){
+    var order = e.results[0][0].transcript.toLowerCase();
+    document.getElementById('text').innerText = "Sir bolale: " + order;
+    if(order.includes('hishob')) speak('Ho Sir, hishob tayar aahe');
+    else if(order.includes('fee')) speak('Ho Sir, fee jama karat aahe');
+    else if(order.includes('hajeri')) speak('Ho Sir, hajeri ghet aahe');
+    else if(order.includes('call')) speak('Ho Sir, call karat aahe');
+    else speak('Ho Sir, samjlo, mi karat aahe ' + order);
+  }
+}
+speak('Namaskar Sir, mi Jarvis, tumcha personal agent');
+</script>
+</body>
+</html>
