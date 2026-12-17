@@ -1,4 +1,3 @@
- html>
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -32,4 +31,5 @@ function startJarvis(){speak("Hello Sir. I am JARVIS. Just A Rather Very Intelli
 function startListening(){let rec=function handle(cmd){document.getElementById('log').innerHTML+="<br><b>You:</b> "+cmd;let found=students.find(s=>cmd.includes(s.name.toLowerCase()));if(cmd.includes("absent")&&found){found.attendance="Absent";save();speak(`Right away Sir. ${found.name} has been marked absent for today.`);}else if(cmd.includes("present")&&found){found.attendance="Present";save();speak(`Yes Sir. ${found.name} marked present.`);}else if(cmd.includes("fees")){let p=students.filter(s=>s.fees==="Pending").map(s=>s.name).join(", ");speak(`Sir, fees pending for ${p}. Total ${students.filter(s=>s.fees==="Pending").length} students.`);}else if(cmd.includes("reminder")&&found){speak(`Right away Sir. Reminder sent to ${found.name} for pending fees. As you wish Sir.`);}else if(cmd.includes("reminder")){speak(`Right away Sir. Reminder sent to all pending fees students.`);}else if(cmd.includes("presentation")){speak(`Yes Sir. Opening presentation mode right away Sir.`);document.body.style.background="#001a33";setTimeout(()=>document.body.style.background="#000",2000);}else if(cmd.includes("hello")||cmd.includes("hi")){speak("Hello Sir. Good to see you Sir.");}else{speak("Yes Sir. I understand Sir. I will take care of it right away Sir.");}}
 
 
-  
+
+ 
