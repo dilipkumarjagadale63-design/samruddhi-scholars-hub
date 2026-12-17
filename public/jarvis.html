@@ -1,47 +1,36 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JARVIS - Sir's Agent</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S - Tony Stark Style</title>
 <style>
-body{background:#000;color:#00e5ff;text-align:center;font-family:sans-serif;padding:20px}
-#circle{width:140px;height:140px;border:3px solid #00e5ff;border-radius:50%;margin:20px auto;display:flex;align-items:center;justify-content:center;font-size:50px;box-shadow:0 0 30px #00e5ff}
-button{background:#00e5ff;color:#000;border:none;padding:15px 30px;font-size:18px;border-radius:30px;font-weight:bold;margin:5px}
-#text{margin-top:20px;font-size:18px;color:#fff}
+body{margin:0;background:#000;color:#fff;font-family:Arial;text-align:center}
+h1{color:#00d4ff;letter-spacing:5px;margin-top:15px;font-size:24px}
+#circle{width:230px;height:230px;margin:35px auto;border-radius:50%;background:radial-gradient(circle,#00d4ff 0%,#003366 60%,#000 100%);box-shadow:0 0 90px #00d4ff}
+#circle.talking{animation:pulse .6s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.15);box-shadow:0 0 130px #00d4ff}}
+#text{font-size:19px;color:#cceeff;min-height:60px;padding:0 20px}
+.btn{background:#00d4ff;border:none;padding:18px 35px;border-radius:30px;font-size:20px;font-weight:bold;margin:10px}
+.btn2{background:#fff;color:#000;border:none;padding:13px 22px;border-radius:30px;font-size:15px;margin:5px}
+#log{margin:20px;text-align:left;background:#111;padding:15px;border-radius:10px;font-size:14px}
 </style>
 </head>
 <body>
 <h1>J.A.R.V.I.S</h1>
-<p>Sir's Agent - App chya Admin Login sobat</p>
-<div id="circle">🤖</div>
-<p id="text">Sir, mi tayar aahe...</p>
-<br>
-<button onclick="startJarvis()">🎤 JARVIS LA BOL</button>
-<br><br>
-<button onclick="speak('Ho Sir, mi Jarvis, fakt tumcha agent')">🔊 JARVIS BOL</button>
+<div id="circle"></div>
+<div id="text">Welcome Sir. Press START JARVIS.</div>
+<button class="btn" onclick="startJarvis()">▶ START JARVIS - SIR</button><br>
+<button class="btn2" onclick="startListening()">🎤 TALK</button>
+<button class="btn2" onclick="handle('take presentation')">📊 TAKE PRESENTATION</button>
+<button class="btn2" onclick="handle('who fees pending')">💰 FEES PENDING</button>
+<div id="log"><b>Sir Commands:</b><br>• Mark Rohan absent<br>• Who fees pending?<br>• Send reminder to Rohan<br>• Take presentation</div>
 <script>
-function speak(msg){
-  document.getElementById('text').innerText = "JARVIS: " + msg;
-  var s = new SpeechSynthesisUtterance(msg);
-  s.lang = 'hi-IN';
-  window.speechSynthesis.speak(s);
-}
-function startJarvis(){
-  var rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  rec.lang = 'hi-IN';
-  rec.start();
-  document.getElementById('text').innerText = "Aiktoy Sir...";
-  rec.onresult = function(e){
-    var order = e.results[0][0].transcript.toLowerCase();
-    document.getElementById('text').innerText = "Sir bolale: " + order;
-    if(order.includes('hishob')) speak('Ho Sir, hishob tayar aahe');
-    else if(order.includes('fee')) speak('Ho Sir, fee jama karat aahe');
-    else if(order.includes('hajeri')) speak('Ho Sir, hajeri ghet aahe');
-    else if(order.includes('call')) speak('Ho Sir, call karat aahe');
-    else speak('Ho Sir, samjlo, mi karat aahe ' + order);
-  }
-}
-speak('Namaskar Sir, mi Jarvis, tumcha personal agent');
+let students=JSON.parse(localStorage.getItem('jarvis_students'))||[{name:"Rohan",fees:"Pending",attendance:"Present"},{name:"Priya",fees:"Paid",attendance:"Present"},{name:"Amit",fees:"Pending",attendance:"Present"},{name:"Sneha",fees:"Pending",attendance:"Present"},{name:"Om",fees:"Paid",attendance:"Present"}];
+function save(){localStorage.setItem('jarvis_students',JSON.stringify(students));}
+function speak(t){document.getElementById('text').innerText=t;document.getElementById('circle').classList.add('talking');let u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=0.92;u.pitch=0.7;let vs=speechSynthesis.getVoices();let v=vs.find(v=>v.lang==='en-GB')||vs.find(v=>v.lang.includes('en'));if(v)u.voice=v;u.onend=()=>document.getElementById('circle').classList.remove('talking');speechSynthesis.cancel();speechSynthesis.speak(u);}
+function startJarvis(){speak("Hello Sir. I am JARVIS. Just A Rather Very Intelligent System. At your service Sir. How may I assist you today Sir?");}
+function startListening(){let rec=new (window.SpeechRecognition||window.webkitSpeechRecognition)();rec.lang='en-IN';rec.onresult=(e)=>{handle(e.results[0][0].transcript.toLowerCase())};rec.start();speak("Yes Sir, I am listening.");}
+function handle(cmd){document.getElementById('log').innerHTML+="<br><b>You:</b> "+cmd;let found=students.find(s=>cmd.includes(s.name.toLowerCase()));if(cmd.includes("absent")&&found){found.attendance="Absent";save();speak(`Right away Sir. ${found.name} has been marked absent for today.`);}else if(cmd.includes("present")&&found){found.attendance="Present";save();speak(`Yes Sir. ${found.name} marked present.`);}else if(cmd.includes("fees")){let p=students.filter(s=>s.fees==="Pending").map(s=>s.name).join(", ");speak(`Sir, fees pending for ${p}. Total ${students.filter(s=>s.fees==="Pending").length} students.`);}else if(cmd.includes("reminder")&&found){speak(`Right away Sir. Reminder sent to ${found.name} for pending fees. As you wish Sir.`);}else if(cmd.includes("reminder")){speak(`Right away Sir. Reminder sent to all pending fees students.`);}else if(cmd.includes("presentation")){speak(`Yes Sir. Opening presentation mode right away Sir.`);document.body.style.background="#001a33";setTimeout(()=>document.body.style.background="#000",2000);}else if(cmd.includes("hello")||cmd.includes("hi")){speak("Hello Sir. Good to see you Sir.");}else{speak("Yes Sir. I understand Sir. I will take care of it right away Sir.");}}
 </script>
 </body>
 </html>
